@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f7f3ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1a17" media="(prefers-color-scheme: dark)">
+<title>성경통독</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="row">
+    <button id="prevDay" class="icon" aria-label="전날">‹</button>
+    <div class="title">
+      <div id="dayLabel" class="day">불러오는 중…</div>
+      <div id="rangeLabel" class="range"></div>
+    </div>
+    <button id="nextDay" class="icon" aria-label="다음날">›</button>
+    <button id="openSettings" class="icon" aria-label="설정">⚙</button>
+  </div>
+  <div class="progress"><div id="progressBar"></div></div>
+  <div id="progressText" class="progress-text"></div>
+</header>
+
+<main id="reader" class="reader"></main>
+
+<section id="importPanel" class="panel" hidden>
+  <h2>본문 파일 불러오기</h2>
+  <p>이 페이지에는 성경 본문이 들어 있지 않아요. 미리 만들어 둔 <b>bible.json</b> 파일을 이 기기에서 한 번 불러오면, 그다음부터는 이 기기에 저장된 본문으로 읽어요.</p>
+  <label class="filebtn">bible.json 고르기<input id="bibleFile" type="file" accept=".json,application/json"></label>
+  <p id="importMsg" class="muted"></p>
+</section>
+
+<footer class="bar">
+  <div id="live" class="live" aria-live="polite"></div>
+  <div class="bar-row">
+    <div id="status" class="status">마이크 버튼을 누르고 소리 내 읽어 보세요.</div>
+    <button id="micBtn" class="mic" aria-label="읽기 시작">
+      <span class="dot"></span><span id="micLabel">읽기 시작</span>
+    </button>
+  </div>
+</footer>
+
+<dialog id="settings">
+  <form method="dialog" class="settings">
+    <h2>설정</h2>
+    <label>통독 시작일 <input id="startDate" type="date"></label>
+    <p class="muted small">시작일부터 하루 3~4장씩 365일 동안 읽어요. 오늘이 며칠째인지는 이 날짜로 계산해요.</p>
+    <div class="fontrow">글자 크기
+      <button type="button" id="fontDown">가−</button>
+      <span id="fontSize"></span>
+      <button type="button" id="fontUp">가+</button>
+    </div>
+    <div class="btns">
+      <button type="button" id="exportBtn">기록 내보내기</button>
+      <label class="filebtn small">기록 가져오기<input id="importProgress" type="file" accept=".json,application/json"></label>
+    </div>
+    <p class="muted small">기록은 이 기기의 브라우저에만 저장돼요. 아이폰 사파리는 오래 안 쓰면 지울 수 있으니 가끔 내보내 두세요.</p>
+    <div class="btns">
+      <button type="button" id="reimportBible">본문 파일 다시 불러오기</button>
+    </div>
+    <details>
+      <summary>아이폰에서 받아쓰기가 안 될 때</summary>
+      <ul class="small">
+        <li>설정 › 일반 › 키보드 › <b>받아쓰기 활성화</b>를 켜 주세요.</li>
+        <li>사파리에서 이 사이트의 <b>마이크</b>를 허용해 주세요(주소창 왼쪽 ‘가가’ 메뉴 › 웹사이트 설정).</li>
+        <li>말을 멈추면 인식이 끊길 수 있어요. 자동으로 다시 켜지만, 화면이 꺼졌다 켜지면 마이크 버튼을 다시 눌러 주세요.</li>
+      </ul>
+    </details>
+    <p id="translationNote" class="muted small"></p>
+    <div class="btns"><button value="close" class="primary">닫기</button></div>
+  </form>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>

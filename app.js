@@ -1,0 +1,494 @@
+'use strict';
+/* 성경통독 시험판
+ * - 본문: ../bible-data/bible.json (PC에서 시험할 때) 또는 기기에 한 번 불러온 파일(IndexedDB)
+ * - 진행 기록: localStorage (이 기기에만)
+ * - 받아쓰기: 브라우저 음성 인식(ko-KR), 끊기면 자동으로 다시 켬
+ */
+
+const PLAN_DAYS = 365;
+const LS_SETTINGS = 'tongdok.settings';
+const LS_READ = 'tongdok.read';
+const $ = (id) => document.getElementById(id);
+
+/* ---------- 저장 ---------- */
+function lsGet(key, fallback) {
+  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch { return fallback; }
+}
+function lsSet(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; }
+}
+function idb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('tongdok', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('kv');
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function idbGet(key) {
+  try {
+    const db = await idb();
+    return await new Promise((res, rej) => {
+      const r = db.transaction('kv').objectStore('kv').get(key);
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+  } catch { return undefined; }
+}
+async function idbSet(key, value) {
+  const db = await idb();
+  return new Promise((res, rej) => {
+    const tx = db.transaction('kv', 'readwrite');
+    tx.objectStore('kv').put(value, key);
+    tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error);
+  });
+}
+
+/* ---------- 날짜 ---------- */
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function dayDiff(a, b) { // b - a, 날짜 문자열
+  const [y1, m1, d1] = a.split('-').map(Number), [y2, m2, d2] = b.split('-').map(Number);
+  return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000);
+}
+function addDays(s, n) {
+  const [y, m, d] = s.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d + n));
+  return `${t.getUTCMonth() + 1}월 ${t.getUTCDate()}일`;
+}
+
+/* ---------- 상태 ---------- */
+const settings = Object.assign({ start: null, font: 20 }, lsGet(LS_SETTINGS, {}));
+if (!settings.start) { settings.start = todayStr(); lsSet(LS_SETTINGS, settings); }
+let readMap = lsGet(LS_READ, {});           // "권.장.절" -> 1
+let bible = null;
+let plan = [];                               // [[{b,c}...] x 365]
+let day = 1;
+let items = [];                              // 오늘 읽을 절 목록
+let pos = 0;                                 // 지금 읽을 차례인 절(items 번호)
+
+function key(it) { return `${it.b}.${it.c}.${it.v}`; }
+function isRead(it) { return !!readMap[key(it)]; }
+function saveRead() { lsSet(LS_READ, readMap); }
+
+/* ---------- 통독표: 1189장을 365일에 3~4장씩 ---------- */
+function buildPlan() {
+  const chapters = [];
+  bible.books.forEach((bk, bi) => bk.chapters.forEach((ch) => chapters.push({ b: bi + 1, c: ch.c })));
+  plan = [];
+  for (let d = 0; d < PLAN_DAYS; d++) {
+    const s = Math.floor(d * chapters.length / PLAN_DAYS), e = Math.floor((d + 1) * chapters.length / PLAN_DAYS);
+    plan.push(chapters.slice(s, e));
+  }
+}
+function rangeText(chs) {
+  const parts = [];
+  for (const x of chs) {
+    const last = parts[parts.length - 1];
+    if (last && last.b === x.b && last.e === x.c - 1) last.e = x.c; else parts.push({ b: x.b, s: x.c, e: x.c });
+  }
+  return parts.map((p) => {
+    const bk = bible.books[p.b - 1];
+    const unit = p.b === 19 ? '편' : '장';
+    return `${bk.name} ${p.s}${p.e !== p.s ? '–' + p.e : ''}${unit}`;
+  }).join(', ');
+}
+
+/* ---------- 글자 맞추기 ---------- */
+const DIG = '영일이삼사오육칠팔구';
+function under1e4(x) {
+  let r = '';
+  for (const [u, v] of [['천', 1000], ['백', 100], ['십', 10]]) {
+    const d = Math.floor(x / v) % 10;
+    if (d) r += (d === 1 ? '' : DIG[d]) + u;
+  }
+  if (x % 10) r += DIG[x % 10];
+  return r;
+}
+function numToKo(n) {
+  if (!Number.isFinite(n)) return '';
+  if (n === 0) return '영';
+  const eok = Math.floor(n / 1e8), man = Math.floor(n / 1e4) % 1e4, rest = n % 1e4;
+  let r = '';
+  if (eok) r += under1e4(eok) + '억';
+  if (man) r += (man === 1 ? '' : under1e4(man)) + '만';
+  return r + under1e4(rest);
+}
+function isHangul(c) { const k = c.charCodeAt(0); return k >= 0xAC00 && k <= 0xD7A3; }
+function normWithMap(text) { // 한글 음절만 남기고, 원래 글자 위치를 기억
+  let s = ''; const map = [];
+  for (let i = 0; i < text.length; i++) if (isHangul(text[i])) { s += text[i]; map.push(i); }
+  return { s, map };
+}
+function normSpeech(t) {
+  t = t.replace(/\d[\d,]*/g, (m) => numToKo(parseInt(m.replace(/,/g, ''), 10)));
+  let s = '';
+  for (const c of t) if (isHangul(c)) s += c;
+  return s;
+}
+// 절(V) 안의 글자와 받아쓴 글(U)의 가장 잘 맞는 부분을 찾는다(지역 정렬).
+function align(V, U) {
+  const n = V.length, m = U.length;
+  let pH = new Int32Array(m + 1), pM = new Int32Array(m + 1), pS = new Int32Array(m + 1);
+  let cH = new Int32Array(m + 1), cM = new Int32Array(m + 1), cS = new Int32Array(m + 1);
+  const best = { score: 0, matched: 0, vStart: 0, vEnd: 0, uEnd: 0 };
+  for (let i = 1; i <= n; i++) {
+    const vc = V[i - 1];
+    cH[0] = 0; cM[0] = 0; cS[0] = i;
+    for (let j = 1; j <= m; j++) {
+      const eq = vc === U[j - 1];
+      let h, mm, st;
+      if (pH[j - 1] > 0) { h = pH[j - 1] + (eq ? 2 : -1); mm = pM[j - 1] + (eq ? 1 : 0); st = pS[j - 1]; }
+      else { h = eq ? 2 : -1; mm = eq ? 1 : 0; st = i - 1; }
+      const up = pH[j] - 1;   // 받아쓰기가 이 글자를 놓침
+      if (up > h) { h = up; mm = pM[j]; st = pS[j]; }
+      const left = cH[j - 1] - 1; // 받아쓰기에 다른 글자가 끼어듦
+      if (left > h) { h = left; mm = cM[j - 1]; st = cS[j - 1]; }
+      if (h <= 0) { h = 0; mm = 0; st = i; }
+      cH[j] = h; cM[j] = mm; cS[j] = st;
+      if (h > best.score || (h === best.score && h > 0 && i > best.vEnd)) {
+        best.score = h; best.matched = mm; best.vStart = st; best.vEnd = i; best.uEnd = j;
+      }
+    }
+    [pH, cH] = [cH, pH]; [pM, cM] = [cM, pM]; [pS, cS] = [cS, pS];
+  }
+  return best;
+}
+function isDone(it, r, strict) {
+  const n = it.norm.s.length;
+  if (!n) return false;
+  const need = strict ? 0.7 : 0.6;
+  const tail = Math.max(2, Math.round(n * 0.12));
+  return r.matched >= Math.min(n, 4) && r.matched / n >= need && r.vEnd >= n - tail;
+}
+
+/* ---------- 화면 ---------- */
+function applyFont() {
+  document.documentElement.style.setProperty('--font', settings.font + 'px');
+  $('fontSize').textContent = settings.font;
+}
+function setDay(d) {
+  day = Math.min(PLAN_DAYS, Math.max(1, d));
+  const chs = plan[day - 1];
+  $('dayLabel').textContent = `${day}일째 · ${addDays(settings.start, day - 1)}`;
+  $('rangeLabel').textContent = rangeText(chs);
+  $('prevDay').disabled = day <= 1;
+  $('nextDay').disabled = day >= PLAN_DAYS;
+  items = [];
+  const reader = $('reader');
+  reader.textContent = '';
+  for (const { b, c } of chs) {
+    const bk = bible.books[b - 1];
+    const ch = bk.chapters[c - 1];
+    const h = document.createElement('div');
+    h.className = 'chapter-title';
+    h.textContent = `${bk.name} ${c}${b === 19 ? '편' : '장'}`;
+    reader.appendChild(h);
+    for (const v of ch.verses) {
+      if (v.h) {
+        const hd = document.createElement('div');
+        hd.className = 'heading';
+        hd.textContent = v.h;
+        reader.appendChild(hd);
+      }
+      const it = { b, c, v: v.v, e: v.e, text: v.t, omitted: !!v.x };
+      it.norm = normWithMap(v.t.replace(/\([^)]*없음[^)]*\)/g, (m) => ' '.repeat(m.length)));
+      const el = document.createElement('div');
+      el.className = 'verse' + (it.omitted ? ' omitted' : '');
+      const chk = document.createElement('button');
+      chk.className = 'chk'; chk.type = 'button'; chk.setAttribute('aria-label', '읽음 표시');
+      const num = document.createElement('span');
+      num.className = 'num'; num.textContent = it.e ? `${it.v}-${it.e}` : it.v;
+      const txt = document.createElement('span');
+      txt.className = 'txt'; txt.textContent = v.t;
+      el.append(chk, num, txt);
+      it.el = el; it.txt = txt;
+      const idx = items.length;
+      if (!it.omitted) {
+        chk.addEventListener('click', (ev) => { ev.stopPropagation(); toggleRead(idx); });
+        el.addEventListener('click', () => { setPos(idx, true); });
+      }
+      items.push(it);
+      reader.appendChild(el);
+    }
+  }
+  const done = document.createElement('div');
+  done.className = 'done-msg'; done.id = 'doneMsg';
+  reader.appendChild(done);
+  pos = nextUnread(0);
+  resetStream();
+  refresh(true);
+  window.scrollTo(0, 0);
+}
+function nextUnread(from) {
+  for (let i = from; i < items.length; i++) if (!items[i].omitted && !isRead(items[i])) return i;
+  return items.length;
+}
+function setPos(i, userAction) {
+  pos = i;
+  if (userAction) resetStream();
+  refresh(userAction);
+}
+function toggleRead(i) {
+  const it = items[i];
+  if (isRead(it)) delete readMap[key(it)]; else readMap[key(it)] = 1;
+  saveRead();
+  if (i === pos && isRead(it)) pos = nextUnread(i);
+  refresh(false);
+}
+function markRead(i) {
+  readMap[key(items[i])] = 1;
+  saveRead();
+}
+function refresh(scroll) {
+  let total = 0, got = 0;
+  items.forEach((it, i) => {
+    it.el.classList.toggle('read', isRead(it));
+    it.el.classList.toggle('current', i === pos);
+    if (i !== pos && it.partial) { it.txt.textContent = it.text; it.partial = 0; }
+    if (!it.omitted) { total++; if (isRead(it)) got++; }
+  });
+  $('progressBar').style.width = (total ? got / total * 100 : 0) + '%';
+  $('progressText').textContent = `${got} / ${total}절 읽음`;
+  $('doneMsg').textContent = total && got === total ? '오늘 읽기를 마쳤어요. 수고하셨어요!' : '';
+  if (scroll && items[pos]) items[pos].el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+function showPartial(it, r) {
+  const n = it.norm.s.length;
+  if (r.matched < 4 || r.vStart > n * 0.3) { if (it.partial) { it.txt.textContent = it.text; it.partial = 0; } return; }
+  const cut = it.norm.map[r.vEnd - 1] + 1;
+  if (it.partial === cut) return;
+  it.partial = cut;
+  const a = document.createElement('span'); a.className = 'got'; a.textContent = it.text.slice(0, cut);
+  it.txt.textContent = '';
+  it.txt.append(a, document.createTextNode(it.text.slice(cut)));
+}
+
+/* ---------- 받아쓰기 ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, want = false, baseNorm = '', sessNorm = '', sessRaw = '', cursor = 0;
+let restarts = [], gotResultThisSession = false, wakeLock = null;
+
+function stream() { return baseNorm + sessNorm; }
+function resetStream() { cursor = baseNorm.length + sessNorm.length; trimBase(); }
+function trimBase() {
+  if (baseNorm.length > 3000) {
+    const cut = Math.min(cursor, baseNorm.length) - 300;
+    if (cut > 0) { baseNorm = baseNorm.slice(cut); cursor -= cut; }
+  }
+}
+function processSpeech() {
+  let s = stream();
+  if (cursor > s.length) cursor = s.length;
+  if (s.length - cursor > 600) cursor = s.length - 600;
+  let moved = false;
+  for (let guard = 0; guard < 20; guard++) {
+    if (pos >= items.length) break;
+    const U = s.slice(cursor);
+    if (U.length < 2) break;
+    const cur = items[pos];
+    const r = align(cur.norm.s, U);
+    if (isDone(cur, r, false)) {
+      markRead(pos); cursor += r.uEnd; pos = nextUnread(pos + 1); moved = true; continue;
+    }
+    // 한두 절을 건너뛰고 읽은 경우
+    let jumped = false;
+    for (let k = pos + 1, seen = 0; k < items.length && seen < 2; k++) {
+      if (items[k].omitted || isRead(items[k])) continue;
+      seen++;
+      const r2 = align(items[k].norm.s, U);
+      if (isDone(items[k], r2, true)) {
+        markRead(k); cursor += r2.uEnd; pos = nextUnread(k + 1); moved = jumped = true; break;
+      }
+    }
+    if (jumped) continue;
+    showPartial(cur, r);
+    break;
+  }
+  if (moved) refresh(true);
+}
+function setMic(on, label) {
+  $('micBtn').classList.toggle('on', on);
+  $('micLabel').textContent = label || (on ? '멈춤' : '읽기 시작');
+}
+function status(t) { $('status').textContent = t; }
+function showLive(raw) {
+  const t = raw.slice(-60);
+  $('live').innerHTML = '';
+  const sp = document.createElement('span'); sp.textContent = t; $('live').appendChild(sp);
+}
+async function keepAwake() {
+  try { if ('wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch { /* 지원 안 함 */ }
+}
+function releaseAwake() { try { wakeLock && wakeLock.release(); } catch { } wakeLock = null; }
+
+function makeRec() {
+  const r = new SR();
+  r.lang = 'ko-KR';
+  r.continuous = true;
+  r.interimResults = true;
+  r.maxAlternatives = 1;
+  r.onstart = () => { gotResultThisSession = false; sessNorm = ''; sessRaw = ''; status('듣고 있어요. 천천히 소리 내 읽어 주세요.'); };
+  r.onresult = (ev) => {
+    gotResultThisSession = true;
+    let fin = '', inter = '';
+    for (let i = 0; i < ev.results.length; i++) {
+      const t = ev.results[i][0].transcript;
+      if (ev.results[i].isFinal) fin += t + ' '; else inter += t;
+    }
+    sessRaw = fin + inter;
+    sessNorm = normSpeech(sessRaw);
+    showLive(sessRaw);
+    processSpeech();
+  };
+  r.onerror = (ev) => {
+    if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+      want = false;
+      setMic(false);
+      status('마이크나 음성 인식이 허용되지 않았어요. 아이폰이면 설정 › 일반 › 키보드 › 받아쓰기 활성화를 켜고, 사파리에서 마이크를 허용해 주세요.');
+    } else if (ev.error === 'network') {
+      status('음성 인식 서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요. 다시 시도할게요…');
+    } else if (ev.error === 'audio-capture') {
+      want = false; setMic(false);
+      status('마이크를 찾지 못했어요.');
+    }
+    // no-speech, aborted 등은 onend에서 다시 켬
+  };
+  r.onend = () => {
+    // 이번 회차에 받은 글은 확정된 것으로 쌓아 둔다
+    baseNorm += sessNorm; sessNorm = ''; sessRaw = '';
+    trimBase();
+    if (!want) { setMic(false); releaseAwake(); return; }
+    const now = Date.now();
+    restarts = restarts.filter((t) => now - t < 15000);
+    restarts.push(now);
+    if (restarts.length > 8 && !gotResultThisSession) {
+      want = false; setMic(false); releaseAwake();
+      status('음성 인식이 자꾸 끊겨요. 마이크 버튼을 다시 눌러 주세요.');
+      return;
+    }
+    setTimeout(() => {
+      if (!want) return;
+      try { rec.start(); } catch { setMic(false, '다시 시작'); want = false; status('인식이 멈췄어요. 버튼을 눌러 다시 시작해 주세요.'); }
+    }, 250);
+  };
+  return r;
+}
+function startListening() {
+  if (!SR) {
+    status('이 브라우저는 음성 인식을 지원하지 않아요. 크롬, 엣지, 아이폰 사파리에서 열어 주세요. 절을 눌러 직접 읽음 표시를 할 수도 있어요.');
+    return;
+  }
+  if (pos >= items.length) { status('오늘 본문을 다 읽었어요.'); return; }
+  if (!rec) rec = makeRec();
+  want = true;
+  resetStream();
+  restarts = [];
+  setMic(true);
+  keepAwake();
+  try { rec.start(); } catch { /* 이미 켜져 있음 */ }
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  refresh(true);
+}
+function stopListening() {
+  want = false;
+  setMic(false);
+  status('멈췄어요. 다시 읽으려면 버튼을 누르세요.');
+  try { rec && rec.stop(); } catch { }
+  releaseAwake();
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && want) {
+    stopListening();
+    setMic(false, '다시 시작');
+    status('화면을 벗어나서 멈췄어요. 버튼을 눌러 다시 시작하세요.');
+  }
+});
+
+/* ---------- 내보내기 / 가져오기 ---------- */
+function exportProgress() {
+  const data = { format: 'tongdok-progress-1', exported: new Date().toISOString(), settings, read: readMap };
+  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `성경통독-기록-${todayStr()}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+async function importProgress(file) {
+  try {
+    const data = JSON.parse(await file.text());
+    if (data.format !== 'tongdok-progress-1') throw new Error('형식');
+    const n = Object.keys(data.read || {}).length;
+    if (!confirm(`기록 ${n}절을 가져와 지금 기록과 합칠까요?`)) return;
+    Object.assign(readMap, data.read || {});
+    if (data.settings && data.settings.start) settings.start = data.settings.start;
+    lsSet(LS_SETTINGS, settings); saveRead();
+    $('startDate').value = settings.start;
+    goToday();
+  } catch { alert('기록 파일을 읽지 못했어요.'); }
+}
+
+/* ---------- 시작 ---------- */
+async function loadBible() {
+  try {
+    const r = await fetch('../bible-data/bible.json', { cache: 'no-cache' });
+    if (r.ok) { const d = await r.json(); if (d.format === 'bible-tongdok-1') return d; }
+  } catch { }
+  const saved = await idbGet('bible');
+  return saved && saved.format === 'bible-tongdok-1' ? saved : null;
+}
+function showImport(msg) {
+  $('importPanel').hidden = false;
+  $('reader').hidden = true;
+  $('micBtn').disabled = true;
+  $('dayLabel').textContent = '본문이 필요해요';
+  $('rangeLabel').textContent = '';
+  $('importMsg').textContent = msg || '';
+}
+async function importBible(file) {
+  try {
+    $('importMsg').textContent = '불러오는 중…';
+    const d = JSON.parse(await file.text());
+    if (d.format !== 'bible-tongdok-1' || !Array.isArray(d.books) || d.books.length !== 66) throw new Error('형식');
+    await idbSet('bible', d);
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    start(d);
+  } catch { $('importMsg').textContent = '이 파일은 본문 파일이 아니에요. bible.json을 골라 주세요.'; }
+}
+function goToday() {
+  const d = dayDiff(settings.start, todayStr()) + 1;
+  setDay(d < 1 ? 1 : d);
+}
+function start(d) {
+  bible = d;
+  $('importPanel').hidden = true;
+  $('reader').hidden = false;
+  $('micBtn').disabled = false;
+  $('translationNote').textContent = `본문: ${d.translation || ''} (개인 시험용). 교인들과 함께 쓰려면 저작권을 다시 확인해야 해요.`;
+  buildPlan();
+  const d0 = dayDiff(settings.start, todayStr()) + 1;
+  if (d0 > PLAN_DAYS) status('1년 통독표를 모두 지났어요. 설정에서 시작일을 바꿀 수 있어요.');
+  goToday();
+}
+
+$('prevDay').onclick = () => { stopIfOn(); setDay(day - 1); };
+$('nextDay').onclick = () => { stopIfOn(); setDay(day + 1); };
+function stopIfOn() { if (want) stopListening(); }
+$('micBtn').onclick = () => { if (want) stopListening(); else startListening(); };
+$('openSettings').onclick = () => { $('startDate').value = settings.start; $('settings').showModal(); };
+$('startDate').onchange = (e) => {
+  if (!e.target.value) return;
+  settings.start = e.target.value; lsSet(LS_SETTINGS, settings);
+  if (bible) goToday();
+};
+$('fontDown').onclick = () => { settings.font = Math.max(15, settings.font - 1); lsSet(LS_SETTINGS, settings); applyFont(); };
+$('fontUp').onclick = () => { settings.font = Math.min(32, settings.font + 1); lsSet(LS_SETTINGS, settings); applyFont(); };
+$('exportBtn').onclick = exportProgress;
+$('importProgress').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) importProgress(f); };
+$('bibleFile').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) importBible(f); };
+$('reimportBible').onclick = () => { $('settings').close(); stopIfOn(); showImport(); };
+
+applyFont();
+loadBible().then((d) => { if (d) start(d); else showImport(); });
