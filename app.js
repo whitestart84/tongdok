@@ -70,7 +70,7 @@ let pos = 0;                                 // 지금 읽을 차례인 절(item
 
 function key(it) { return `${it.b}.${it.c}.${it.v}`; }
 function isRead(it) { return !!readMap[key(it)]; }
-function saveRead() { lsSet(LS_READ, readMap); }
+function saveRead() { lsSet(LS_READ, readMap); scheduleSync(); }
 
 /* ---------- 통독표: 1189장을 365일에 3~4장씩 ---------- */
 function buildPlan() {
@@ -486,6 +486,8 @@ function drawChart() {
 function showChart() {
   stopIfOn();
   drawChart();
+  drawBoard();
+  syncNow();
   $('reader').hidden = true;
   $('chart').hidden = false;
   document.querySelector('.bar').hidden = true;
@@ -534,6 +536,165 @@ async function importProgress(file) {
     $('startDate').value = settings.start;
     goToday();
   } catch { alert('기록 파일을 읽지 못했어요.'); }
+}
+
+/* ---------- 함께 읽기(구글 시트로 기록 모으기) ---------- */
+// 구글 Apps Script 웹 앱 주소. 비어 있으면 함께 읽기 기능은 숨긴다.
+const SYNC_URL = 'https://script.google.com/macros/s/AKfycbwa46nOBmCJjctu4pca02T-utMsvym4r9pfqH3J8r-RNQ4XKtKsLx0_yPj0tHW8W5pe/exec';
+let board = null, syncTimer = null, syncing = false;
+
+function joined() { return !!(settings.cell && settings.name); }
+function chapterIndexMap() {
+  const m = new Map();
+  chapterList.forEach((x, i) => m.set(`${x.b}.${x.c}`, i));
+  return m;
+}
+function doneChapterSet() {
+  const s = new Set();
+  chapterList.forEach((x, i) => { if (chapterState(x.b, x.c) === 2) s.add(i); });
+  return s;
+}
+function toRanges(set) {
+  const a = [...set].sort((x, y) => x - y), parts = [];
+  for (let i = 0; i < a.length; i++) {
+    const s = a[i];
+    while (i + 1 < a.length && a[i + 1] === a[i] + 1) i++;
+    parts.push(s === a[i] ? String(s) : `${s}-${a[i]}`);
+  }
+  return parts.join(',');
+}
+function fromRanges(str) {
+  const s = new Set();
+  for (const part of String(str || '').split(',')) {
+    const m = part.trim().match(/^(\d+)(?:-(\d+))?$/);
+    if (!m) continue;
+    for (let i = +m[1]; i <= +(m[2] || m[1]) && i < 1189; i++) s.add(i);
+  }
+  return s;
+}
+function lastPlace() {
+  if (!bible) return '';
+  if (mode === 'chapter' && sel) return `${bible.books[sel.b - 1].name} ${sel.c}${sel.b === 19 ? '편' : '장'}`;
+  return rangeText(plan[day - 1] || []);
+}
+async function callSync(payload) {
+  const r = await fetch(SYNC_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },  // 미리 묻는 요청(preflight) 없이 보내기
+    body: JSON.stringify(payload),
+  });
+  return r.json();
+}
+function scheduleSync() {
+  if (!SYNC_URL || !joined()) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(syncNow, 4000);
+}
+async function syncNow() {
+  if (!SYNC_URL || !joined() || !bible || syncing) return;
+  syncing = true;
+  try {
+    const res = await callSync({ action: 'sync', cell: settings.cell, name: settings.name, code: settings.code || '', done: toRanges(doneChapterSet()), last: lastPlace() });
+    if (!res.ok) {
+      if (res.error === 'code') { settings.code = ''; lsSet(LS_SETTINGS, settings); openJoin('교회 코드가 바뀌었어요. 다시 넣어 주세요.'); }
+      return;
+    }
+    // 다른 기기에서 다 읽은 장은 이 기기에도 표시한다
+    const server = fromRanges(res.done);
+    let changed = false;
+    server.forEach((i) => {
+      const x = chapterList[i];
+      if (!x || chapterState(x.b, x.c) === 2) return;
+      for (const v of bible.books[x.b - 1].chapters[x.c - 1].verses) {
+        for (let n = v.v; n <= (v.e || v.v); n++) readMap[`${x.b}.${x.c}.${n}`] = 1;
+      }
+      changed = true;
+    });
+    if (changed) { lsSet(LS_READ, readMap); refresh(false); }
+    board = res;
+    if (!$('chart').hidden) { drawBoard(); if (changed) drawChart(); }
+  } catch { /* 인터넷이 안 되면 다음에 다시 보낸다 */ }
+  finally { syncing = false; }
+}
+function drawBoard() {
+  const box = $('cellBoard');
+  box.textContent = '';
+  if (!SYNC_URL) { box.hidden = true; return; }
+  box.hidden = false;
+  if (!joined()) {
+    const p = document.createElement('p'); p.className = 'small'; p.style.margin = '0 0 8px';
+    p.textContent = '셀과 이름을 넣으면 우리 셀 사람들의 진도를 함께 볼 수 있어요.';
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = '함께 읽기 입장';
+    b.onclick = () => openJoin();
+    box.append(p, b);
+    return;
+  }
+  const h = document.createElement('h3');
+  h.textContent = `${settings.cell} 진도`;
+  box.appendChild(h);
+  if (!board) {
+    const p = document.createElement('p'); p.className = 'sub'; p.style.margin = '0';
+    p.textContent = '기록을 불러오는 중이에요… (인터넷이 연결돼 있어야 해요)';
+    box.appendChild(p);
+    return;
+  }
+  for (const m of board.members) {
+    const row = document.createElement('div');
+    row.className = 'member' + (m.name === settings.name ? ' me' : '');
+    const nm = document.createElement('div'); nm.textContent = m.name;
+    const bar = document.createElement('div'); bar.className = 'bar2';
+    const fill = document.createElement('div'); fill.style.width = (m.count / 1189 * 100).toFixed(1) + '%';
+    bar.appendChild(fill);
+    const info = document.createElement('div');
+    info.textContent = `${m.count}장`;
+    const sub = document.createElement('div'); sub.className = 'sub';
+    sub.textContent = [m.last, m.date].filter(Boolean).join(' · ');
+    sub.style.gridColumn = '2 / 4';
+    row.append(nm, bar, info, sub);
+    box.appendChild(row);
+  }
+  const ch = board.church;
+  if (ch && ch.people) {
+    const p = document.createElement('div'); p.className = 'church';
+    p.textContent = `교회 전체: ${ch.people}명이 함께 읽고 있어요 · 한 사람당 평균 ${Math.round(ch.chapters / ch.people)}장`;
+    box.appendChild(p);
+  }
+}
+async function openJoin(msg) {
+  $('joinCell').value = settings.cell || '';
+  $('joinName').value = settings.name || '';
+  $('joinCode').value = settings.code || '';
+  $('joinMsg').textContent = msg || '';
+  $('joinCodeRow').hidden = !settings.needCode;
+  if (!$('joinDialog').open) $('joinDialog').showModal();
+  try {
+    const r = await fetch(SYNC_URL + '?action=info').then((x) => x.json());
+    settings.needCode = !!r.needCode; lsSet(LS_SETTINGS, settings);
+    $('joinCodeRow').hidden = !r.needCode;
+  } catch { }
+}
+$('joinForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const cell = $('joinCell').value.trim(), name = $('joinName').value.trim(), code = $('joinCode').value.trim();
+  if (!cell || !name) { $('joinMsg').textContent = '셀과 이름을 모두 넣어 주세요.'; return; }
+  $('joinMsg').textContent = '확인하는 중…';
+  try {
+    const res = await callSync({ action: 'board', cell, name, code });
+    if (!res.ok) { $('joinMsg').textContent = res.error === 'code' ? '교회 코드가 맞지 않아요.' : '입장하지 못했어요. 다시 해 주세요.'; if (res.error === 'code') $('joinCodeRow').hidden = false; return; }
+    Object.assign(settings, { cell, name, code, joinSkipped: false });
+    lsSet(LS_SETTINGS, settings);
+    $('joinDialog').close();
+    updateWho();
+    await syncNow();
+    if (!$('chart').hidden) drawBoard();
+  } catch { $('joinMsg').textContent = '인터넷 연결을 확인해 주세요.'; }
+};
+$('joinSkip').onclick = () => { settings.joinSkipped = true; lsSet(LS_SETTINGS, settings); $('joinDialog').close(); };
+$('changeJoin').onclick = () => { $('settings').close(); openJoin(); };
+function updateWho() {
+  $('whoAmI').textContent = joined() ? `${settings.cell} · ${settings.name}` : '함께 읽기: 아직 입장하지 않았어요';
+  $('changeJoin').textContent = joined() ? '셀·이름 바꾸기' : '함께 읽기 입장';
+  $('changeJoin').parentElement.hidden = !SYNC_URL;
 }
 
 /* ---------- 시작 ---------- */
@@ -618,7 +779,14 @@ function start(d) {
   const d0 = dayDiff(settings.start, todayStr()) + 1;
   if (d0 > PLAN_DAYS) status('1년 통독표를 모두 지났어요. 설정에서 시작일을 바꿀 수 있어요.');
   goToday();
+  updateWho();
+  if (!startedOnce) {
+    startedOnce = true;
+    if (SYNC_URL && !joined() && !settings.joinSkipped) openJoin();
+    else syncNow();
+  }
 }
+let startedOnce = false;
 
 $('prevDay').onclick = () => { stopIfOn(); showReader(); if (mode === 'chapter') stepChapter(-1); else setDay(day - 1); };
 $('nextDay').onclick = () => { stopIfOn(); showReader(); if (mode === 'chapter') stepChapter(1); else setDay(day + 1); };

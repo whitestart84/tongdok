@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#f7f3ec" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1c1a17" media="(prefers-color-scheme: dark)">
 <title>성경통독</title>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <header class="top">
@@ -43,6 +43,7 @@
     <h2>성경 진도표</h2>
     <button id="closeChart" type="button">닫기</button>
   </div>
+  <div id="cellBoard" class="cell-board"></div>
   <p id="chartSummary" class="muted small"></p>
   <p class="legend small"><span class="circle"></span> 안 읽음 <span class="circle partial"></span> 읽는 중 <span class="circle done"></span> 다 읽음 <span class="circle today"></span> 오늘 통독</p>
   <p class="muted small">동그라미를 누르면 그 장을 바로 읽을 수 있어요.</p>
@@ -67,9 +68,26 @@
   </div>
 </footer>
 
+<dialog id="joinDialog">
+  <form id="joinForm" class="settings">
+    <h2>함께 읽기 입장</h2>
+    <p class="small">셀 이름과 내 이름을 넣으면, 다 읽은 장이 교회 기록표에 모이고 우리 셀 사람들의 진도를 볼 수 있어요.</p>
+    <label>셀 <input id="joinCell" type="text" maxlength="20" placeholder="예: 강일1셀" autocomplete="off" required></label>
+    <label>이름 <input id="joinName" type="text" maxlength="20" placeholder="예: 임형주" autocomplete="name" required></label>
+    <label id="joinCodeRow" hidden>교회 코드 <input id="joinCode" type="text" maxlength="20" autocomplete="off"></label>
+    <p class="muted small">보내는 것은 셀, 이름, 다 읽은 장뿐이에요. 읽는 목소리는 저장하지 않아요. (음성 인식을 위해 애플·구글 서버로는 보내져요.)</p>
+    <p id="joinMsg" class="small join-msg"></p>
+    <div class="btns">
+      <button type="button" id="joinSkip">혼자 쓸게요</button>
+      <button type="submit" class="primary">입장</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="settings">
   <form method="dialog" class="settings">
     <h2>설정</h2>
+    <div class="btns"><span id="whoAmI" class="small"></span><button type="button" id="changeJoin">셀·이름 바꾸기</button></div>
     <label>통독 시작일 <input id="startDate" type="date"></label>
     <p class="muted small">시작일부터 하루 3~4장씩 365일 동안 읽어요. 오늘이 며칠째인지는 이 날짜로 계산해요.</p>
     <div class="fontrow">글자 크기
@@ -98,6 +116,6 @@
   </form>
 </dialog>
 
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

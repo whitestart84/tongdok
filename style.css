@@ -138,6 +138,19 @@ button { font: inherit; color: inherit; }
 .circle.done { background: var(--read); border-color: var(--read); color: #fff; font-weight: 700; }
 .circle.today { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
 
+.settings input[type=text] { font: inherit; width: 100%; margin-top: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); }
+.join-msg { color: #b23a3a; margin: 0; min-height: 1em; }
+#whoAmI { flex: 1; align-self: center; }
+.cell-board { margin: 10px 0 4px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.cell-board h3 { margin: 0 0 8px; font-size: 16px; }
+.cell-board .member { display: grid; grid-template-columns: 5.5em 1fr auto; gap: 8px; align-items: center; font-size: 14px; padding: 4px 0; }
+.cell-board .member.me { font-weight: 700; }
+.cell-board .bar2 { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+.cell-board .bar2 div { height: 100%; background: var(--read); }
+.cell-board .sub { color: var(--muted); font-size: 12px; }
+.cell-board .church { margin-top: 10px; font-size: 13px; color: var(--muted); }
+.cell-board button { border: 1px solid var(--accent); background: transparent; color: var(--accent); border-radius: 10px; padding: 6px 12px; cursor: pointer; font-size: 14px; }
+
 .panel { max-width: 640px; margin: 24px auto; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; font-size: 16px; line-height: 1.6; }
 .panel h2 { margin-top: 0; font-size: 19px; }
 .filebtn {
