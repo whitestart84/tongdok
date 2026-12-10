@@ -531,7 +531,7 @@ async function importProgress(file) {
     const n = Object.keys(data.read || {}).length;
     if (!confirm(`기록 ${n}절을 가져와 지금 기록과 합칠까요?`)) return;
     Object.assign(readMap, data.read || {});
-    if (data.settings && data.settings.start) settings.start = data.settings.start;
+    if (data.settings && data.settings.start) { settings.start = data.settings.start; settings.startAt = Date.now(); }
     lsSet(LS_SETTINGS, settings); saveRead();
     $('startDate').value = settings.start;
     goToday();
@@ -572,6 +572,19 @@ function fromRanges(str) {
   }
   return s;
 }
+// 읽다 만 장의 읽은 절: "장번호:절범위;…"
+function partialString() {
+  const parts = [];
+  chapterList.forEach((x, i) => {
+    if (chapterState(x.b, x.c) !== 1) return;
+    const vs = new Set();
+    for (const v of bible.books[x.b - 1].chapters[x.c - 1].verses) {
+      for (let n = v.v; n <= (v.e || v.v); n++) if (readMap[`${x.b}.${x.c}.${n}`]) vs.add(n);
+    }
+    if (vs.size) parts.push(`${i}:${toRanges(vs)}`);
+  });
+  return parts.join(';');
+}
 function lastPlace() {
   if (!bible) return '';
   if (mode === 'chapter' && sel) return `${bible.books[sel.b - 1].name} ${sel.c}${sel.b === 19 ? '편' : '장'}`;
@@ -594,7 +607,11 @@ async function syncNow() {
   if (!SYNC_URL || !joined() || !bible || syncing) return;
   syncing = true;
   try {
-    const res = await callSync({ action: 'sync', cell: settings.cell, name: settings.name, code: settings.code || '', done: toRanges(doneChapterSet()), last: lastPlace() });
+    const res = await callSync({
+      action: 'sync', cell: settings.cell, name: settings.name, code: settings.code || '',
+      done: toRanges(doneChapterSet()), partial: partialString(),
+      start: settings.start, startAt: settings.startAt || 0, last: lastPlace(),
+    });
     if (!res.ok) {
       if (res.error === 'code') { settings.code = ''; lsSet(LS_SETTINGS, settings); openJoin('교회 코드가 바뀌었어요. 다시 넣어 주세요.'); }
       return;
@@ -610,7 +627,23 @@ async function syncNow() {
       }
       changed = true;
     });
+    // 읽다 만 장의 절 표시도 되살린다
+    for (const part of String(res.partial || '').split(';')) {
+      const m = part.match(/^(\d+):(.+)$/);
+      if (!m || !chapterList[+m[1]]) continue;
+      const x = chapterList[+m[1]];
+      fromRanges(m[2]).forEach((v) => {
+        const k = `${x.b}.${x.c}.${v}`;
+        if (!readMap[k]) { readMap[k] = 1; changed = true; }
+      });
+    }
     if (changed) { lsSet(LS_READ, readMap); refresh(false); }
+    // 통독 시작일: 시트에 있는 것이 이 기기 것보다 나중에 정한 것이면 따른다
+    if (res.start && res.start !== settings.start && (res.startAt || 0) >= (settings.startAt || 0)) {
+      settings.start = res.start; settings.startAt = res.startAt || 0; lsSet(LS_SETTINGS, settings);
+      if (mode === 'day' && !want) goToday();
+      status(`통독 시작일을 ${res.start.replace(/-/g, '.')}로 맞췄어요.`);
+    }
     board = res;
     if (!$('chart').hidden) { drawBoard(); if (changed) drawChart(); }
   } catch { /* 인터넷이 안 되면 다음에 다시 보낸다 */ }
@@ -798,8 +831,9 @@ $('micBtn').onclick = () => { if (want) stopListening(); else startListening(); 
 $('openSettings').onclick = () => { $('startDate').value = settings.start; $('settings').showModal(); };
 $('startDate').onchange = (e) => {
   if (!e.target.value) return;
-  settings.start = e.target.value; lsSet(LS_SETTINGS, settings);
+  settings.start = e.target.value; settings.startAt = Date.now(); lsSet(LS_SETTINGS, settings);
   if (bible) goToday();
+  scheduleSync();
 };
 $('fontDown').onclick = () => { settings.font = Math.max(15, settings.font - 1); lsSet(LS_SETTINGS, settings); applyFont(); };
 $('fontUp').onclick = () => { settings.font = Math.min(32, settings.font + 1); lsSet(LS_SETTINGS, settings); applyFont(); };
