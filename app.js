@@ -168,13 +168,43 @@ function applyFont() {
   document.documentElement.style.setProperty('--font', settings.font + 'px');
   $('fontSize').textContent = settings.font;
 }
+let mode = 'day';        // 'day' = 오늘 통독, 'chapter' = 골라 읽기
+let sel = null;          // 골라 읽는 장 {b, c}
+let chapterList = [];    // 전체 1189장 순서
+
 function setDay(d) {
+  mode = 'day';
   day = Math.min(PLAN_DAYS, Math.max(1, d));
   const chs = plan[day - 1];
   $('dayLabel').textContent = `${day}일째 · ${addDays(settings.start, day - 1)}`;
   $('rangeLabel').textContent = rangeText(chs);
   $('prevDay').disabled = day <= 1;
   $('nextDay').disabled = day >= PLAN_DAYS;
+  $('prevDay').setAttribute('aria-label', '전날');
+  $('nextDay').setAttribute('aria-label', '다음날');
+  $('modeRow').hidden = true;
+  renderChapters(chs);
+}
+function openChapter(b, c) {
+  mode = 'chapter';
+  sel = { b, c };
+  const idx = chapterList.findIndex((x) => x.b === b && x.c === c);
+  const bk = bible.books[b - 1];
+  $('dayLabel').textContent = '골라 읽기';
+  $('rangeLabel').textContent = `${bk.name} ${c}${b === 19 ? '편' : '장'}`;
+  $('prevDay').disabled = idx <= 0;
+  $('nextDay').disabled = idx >= chapterList.length - 1;
+  $('prevDay').setAttribute('aria-label', '앞 장');
+  $('nextDay').setAttribute('aria-label', '다음 장');
+  $('modeRow').hidden = false;
+  showReader();
+  renderChapters([{ b, c }]);
+}
+function stepChapter(delta) {
+  const idx = chapterList.findIndex((x) => x.b === sel.b && x.c === sel.c) + delta;
+  if (idx >= 0 && idx < chapterList.length) openChapter(chapterList[idx].b, chapterList[idx].c);
+}
+function renderChapters(chs) {
   items = [];
   const reader = $('reader');
   reader.textContent = '';
@@ -251,7 +281,8 @@ function refresh(scroll) {
   });
   $('progressBar').style.width = (total ? got / total * 100 : 0) + '%';
   $('progressText').textContent = `${got} / ${total}절 읽음`;
-  $('doneMsg').textContent = total && got === total ? '오늘 읽기를 마쳤어요. 수고하셨어요!' : '';
+  $('doneMsg').textContent = !(total && got === total) ? ''
+    : mode === 'day' ? '오늘 읽기를 마쳤어요. 수고하셨어요!' : '이 장을 다 읽었어요.';
   if (scroll && items[pos]) items[pos].el.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 function showPartial(it, r) {
@@ -391,6 +422,74 @@ function startListening() {
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   refresh(true);
 }
+/* ---------- 진도표 ---------- */
+function chapterState(b, c) { // 0 안 읽음, 1 읽는 중, 2 다 읽음
+  let total = 0, got = 0;
+  for (const v of bible.books[b - 1].chapters[c - 1].verses) {
+    if (v.x) continue;
+    total++;
+    if (readMap[`${b}.${c}.${v.v}`]) got++;
+  }
+  return got === 0 ? 0 : got >= total ? 2 : 1;
+}
+function todayPlanSet() {
+  const d = dayDiff(settings.start, todayStr()) + 1;
+  const s = new Set();
+  if (d >= 1 && d <= PLAN_DAYS) for (const x of plan[d - 1]) s.add(`${x.b}.${x.c}`);
+  return s;
+}
+function drawChart() {
+  const box = $('books');
+  box.textContent = '';
+  const today = todayPlanSet();
+  let doneCh = 0;
+  bible.books.forEach((bk, bi) => {
+    const b = bi + 1;
+    if (b === 1 || b === 40) {
+      const t = document.createElement('div');
+      t.className = 'testament';
+      t.textContent = b === 1 ? '구약 · 39권' : '신약 · 27권';
+      box.appendChild(t);
+    }
+    const row = document.createElement('div'); row.className = 'bookrow';
+    const title = document.createElement('div'); title.className = 'bname';
+    const nm = document.createElement('span');
+    const cnt = document.createElement('span');
+    const circles = document.createElement('div'); circles.className = 'chapters';
+    let bookDone = 0;
+    for (const ch of bk.chapters) {
+      const st = chapterState(b, ch.c);
+      if (st === 2) { bookDone++; doneCh++; }
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = ch.c;
+      btn.className = 'circle' + (st === 2 ? ' done' : st === 1 ? ' partial' : '') + (today.has(`${b}.${ch.c}`) ? ' today' : '');
+      btn.title = `${bk.name} ${ch.c}${b === 19 ? '편' : '장'} · ${st === 2 ? '다 읽음' : st === 1 ? '읽는 중' : '안 읽음'}`;
+      btn.onclick = () => { openChapter(b, ch.c); };
+      circles.appendChild(btn);
+    }
+    nm.textContent = bk.name; nm.style.cssText = 'font-weight:700;font-size:16px;color:var(--text)';
+    cnt.textContent = `${bookDone} / ${bk.chapters.length}${b === 19 ? '편' : '장'}`;
+    title.append(nm, cnt);
+    row.append(title, circles);
+    box.appendChild(row);
+  });
+  $('chartSummary').textContent = `전체 1,189장 중 ${doneCh.toLocaleString()}장을 다 읽었어요 (${(doneCh / 1189 * 100).toFixed(1)}%).`;
+}
+function showChart() {
+  stopIfOn();
+  drawChart();
+  $('reader').hidden = true;
+  $('chart').hidden = false;
+  document.querySelector('.bar').hidden = true;
+  window.scrollTo(0, 0);
+}
+function showReader() {
+  $('chart').hidden = true;
+  $('reader').hidden = false;
+  document.querySelector('.bar').hidden = false;
+}
+
 function stopListening() {
   want = false;
   setMic(false);
@@ -445,6 +544,9 @@ function showImport(msg) {
   $('micBtn').disabled = true;
   $('prevDay').disabled = true;
   $('nextDay').disabled = true;
+  $('openChart').disabled = true;
+  $('chart').hidden = true;
+  $('modeRow').hidden = true;
   $('dayLabel').textContent = '본문이 필요해요';
   $('rangeLabel').textContent = '';
   $('importMsg').textContent = msg || '';
@@ -468,15 +570,20 @@ function start(d) {
   $('importPanel').hidden = true;
   $('reader').hidden = false;
   $('micBtn').disabled = false;
+  $('openChart').disabled = false;
   $('translationNote').textContent = `본문: ${d.translation || ''} (개인 시험용). 교인들과 함께 쓰려면 저작권을 다시 확인해야 해요.`;
   buildPlan();
+  chapterList = plan.flat();
   const d0 = dayDiff(settings.start, todayStr()) + 1;
   if (d0 > PLAN_DAYS) status('1년 통독표를 모두 지났어요. 설정에서 시작일을 바꿀 수 있어요.');
   goToday();
 }
 
-$('prevDay').onclick = () => { stopIfOn(); setDay(day - 1); };
-$('nextDay').onclick = () => { stopIfOn(); setDay(day + 1); };
+$('prevDay').onclick = () => { stopIfOn(); showReader(); if (mode === 'chapter') stepChapter(-1); else setDay(day - 1); };
+$('nextDay').onclick = () => { stopIfOn(); showReader(); if (mode === 'chapter') stepChapter(1); else setDay(day + 1); };
+$('openChart').onclick = () => { if ($('chart').hidden) showChart(); else showReader(); };
+$('closeChart').onclick = () => { showReader(); refresh(true); };
+$('backToday').onclick = () => { stopIfOn(); showReader(); goToday(); };
 function stopIfOn() { if (want) stopListening(); }
 $('micBtn').onclick = () => { if (want) stopListening(); else startListening(); };
 $('openSettings').onclick = () => { $('startDate').value = settings.start; $('settings').showModal(); };
