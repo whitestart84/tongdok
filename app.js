@@ -443,6 +443,8 @@ function showImport(msg) {
   $('importPanel').hidden = false;
   $('reader').hidden = true;
   $('micBtn').disabled = true;
+  $('prevDay').disabled = true;
+  $('nextDay').disabled = true;
   $('dayLabel').textContent = '본문이 필요해요';
   $('rangeLabel').textContent = '';
   $('importMsg').textContent = msg || '';
