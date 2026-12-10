@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="ko">
 <head>
 <meta charset="utf-8">
@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#f7f3ec" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1c1a17" media="(prefers-color-scheme: dark)">
 <title>성경통독</title>
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <header class="top">
@@ -20,6 +20,13 @@
     <button id="nextDay" class="icon" aria-label="다음날">›</button>
     <button id="openChart" class="icon chart-btn" aria-label="진도표">표</button>
     <button id="openSettings" class="icon" aria-label="설정">⚙</button>
+  </div>
+  <div class="trans-row">
+    <label for="translation">번역</label>
+    <select id="translation">
+      <option value="개역한글">개역한글</option>
+      <option value="개역개정">개역개정</option>
+    </select>
   </div>
   <div id="modeRow" class="mode-row" hidden>
     <span>골라 읽는 중</span>
@@ -43,10 +50,11 @@
 </section>
 
 <section id="importPanel" class="panel" hidden>
-  <h2>본문 파일 불러오기</h2>
-  <p>이 페이지에는 성경 본문이 들어 있지 않아요. 미리 만들어 둔 <b>bible.json</b> 파일을 이 기기에서 한 번 불러오면, 그다음부터는 이 기기에 저장된 본문으로 읽어요.</p>
+  <h2>개역개정 본문 불러오기</h2>
+  <p>개역개정은 저작권 때문에 이 페이지에 들어 있지 않아요. 가지고 계신 <b>bible.json</b> 파일을 이 기기에서 한 번 불러오면, 그다음부터는 이 기기에 저장된 본문으로 읽어요.</p>
   <label class="filebtn">bible.json 고르기<input id="bibleFile" type="file" accept=".json,application/json"></label>
   <p id="importMsg" class="muted"></p>
+  <p><button id="backToKrv" type="button" class="linkbtn">개역한글로 읽기</button></p>
 </section>
 
 <footer class="bar">
@@ -75,7 +83,7 @@
     </div>
     <p class="muted small">기록은 이 기기의 브라우저에만 저장돼요. 아이폰 사파리는 오래 안 쓰면 지울 수 있으니 가끔 내보내 두세요.</p>
     <div class="btns">
-      <button type="button" id="reimportBible">본문 파일 다시 불러오기</button>
+      <button type="button" id="reimportBible">개역개정 파일 불러오기</button>
     </div>
     <details>
       <summary>아이폰에서 받아쓰기가 안 될 때</summary>
@@ -90,6 +98,6 @@
   </form>
 </dialog>
 
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

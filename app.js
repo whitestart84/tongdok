@@ -260,15 +260,22 @@ function setPos(i, userAction) {
   if (userAction) resetStream();
   refresh(userAction);
 }
+// 두 절이 합쳐진 곳(예: 신 6:18-19)은 번역을 바꿔도 맞도록 절마다 따로 기록한다.
+function verseKeys(it) {
+  const ks = [];
+  for (let v = it.v; v <= (it.e || it.v); v++) ks.push(`${it.b}.${it.c}.${v}`);
+  return ks;
+}
 function toggleRead(i) {
   const it = items[i];
-  if (isRead(it)) delete readMap[key(it)]; else readMap[key(it)] = 1;
+  const on = !isRead(it);
+  for (const k of verseKeys(it)) { if (on) readMap[k] = 1; else delete readMap[k]; }
   saveRead();
   if (i === pos && isRead(it)) pos = nextUnread(i);
   refresh(false);
 }
 function markRead(i) {
-  readMap[key(items[i])] = 1;
+  for (const k of verseKeys(items[i])) readMap[k] = 1;
   saveRead();
 }
 function refresh(scroll) {
@@ -530,13 +537,40 @@ async function importProgress(file) {
 }
 
 /* ---------- 시작 ---------- */
-async function loadBible() {
-  try {
-    const r = await fetch('../bible-data/bible.json', { cache: 'no-cache' });
-    if (r.ok) { const d = await r.json(); if (d.format === 'bible-tongdok-1') return d; }
-  } catch { }
-  const saved = await idbGet('bible');
-  return saved && saved.format === 'bible-tongdok-1' ? saved : null;
+const KRV = '개역한글', NKRV = '개역개정';
+const loaded = {};   // 번역 이름 -> 본문
+async function loadBible(name) {
+  if (loaded[name]) return loaded[name];
+  let d = null;
+  if (name === KRV) {
+    // 개역한글(1961)은 저작권이 끝난 본문이라 페이지와 함께 올려 둔다.
+    try { const r = await fetch('krv.json?v=1'); if (r.ok) d = await r.json(); } catch { }
+  } else {
+    // 개역개정은 페이지에 넣지 않는다. PC 시험용 폴더나, 이 기기에 불러온 파일에서만 읽는다.
+    try {
+      const r = await fetch('../bible-data/bible.json', { cache: 'no-cache' });
+      if (r.ok) d = await r.json();
+    } catch { }
+    if (!d) d = await idbGet('bible');
+  }
+  if (d && d.format === 'bible-tongdok-1' && d.books && d.books.length === 66) { loaded[name] = d; return d; }
+  return null;
+}
+async function chooseTranslation(name) {
+  stopIfOn();
+  settings.translation = name; lsSet(LS_SETTINGS, settings);
+  $('translation').value = name;
+  status('본문을 불러오는 중…');
+  const d = await loadBible(name);
+  if (!d) {
+    if (name === NKRV) showImport('개역개정 본문은 이 페이지에 들어 있지 않아요. 가지고 계신 bible.json을 한 번 불러오면 이 기기에서 쓸 수 있어요.');
+    else showImport('개역한글 본문을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.');
+    return;
+  }
+  const keep = bible && mode === 'chapter' ? sel : null;
+  start(d);
+  if (keep) openChapter(keep.b, keep.c);
+  status('마이크 버튼을 누르고 소리 내 읽어 보세요.');
 }
 function showImport(msg) {
   $('importPanel').hidden = false;
@@ -550,14 +584,19 @@ function showImport(msg) {
   $('dayLabel').textContent = '본문이 필요해요';
   $('rangeLabel').textContent = '';
   $('importMsg').textContent = msg || '';
+  $('backToKrv').hidden = settings.translation === KRV;
 }
 async function importBible(file) {
   try {
     $('importMsg').textContent = '불러오는 중…';
     const d = JSON.parse(await file.text());
     if (d.format !== 'bible-tongdok-1' || !Array.isArray(d.books) || d.books.length !== 66) throw new Error('형식');
+    if (d.translation === KRV) throw new Error('형식');
     await idbSet('bible', d);
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    loaded[NKRV] = d;
+    settings.translation = NKRV; lsSet(LS_SETTINGS, settings);
+    $('translation').value = NKRV;
     start(d);
   } catch { $('importMsg').textContent = '이 파일은 본문 파일이 아니에요. bible.json을 골라 주세요.'; }
 }
@@ -571,7 +610,9 @@ function start(d) {
   $('reader').hidden = false;
   $('micBtn').disabled = false;
   $('openChart').disabled = false;
-  $('translationNote').textContent = `본문: ${d.translation || ''} (개인 시험용). 교인들과 함께 쓰려면 저작권을 다시 확인해야 해요.`;
+  $('translationNote').textContent = d.translation === KRV
+    ? '본문: 개역한글(1961, 대한성서공회). 저작권이 끝난 본문으로, 위키문헌에 공개된 것을 가져왔어요.'
+    : '본문: 개역개정 (ⓒ 대한성서공회). 이 기기에서 개인적으로만 써요.';
   buildPlan();
   chapterList = plan.flat();
   const d0 = dayDiff(settings.start, todayStr()) + 1;
@@ -597,7 +638,11 @@ $('fontUp').onclick = () => { settings.font = Math.min(32, settings.font + 1); l
 $('exportBtn').onclick = exportProgress;
 $('importProgress').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) importProgress(f); };
 $('bibleFile').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) importBible(f); };
-$('reimportBible').onclick = () => { $('settings').close(); stopIfOn(); showImport(); };
+$('reimportBible').onclick = () => { $('settings').close(); stopIfOn(); settings.translation = NKRV; $('translation').value = NKRV; showImport('개역개정 bible.json을 골라 주세요.'); };
+$('translation').onchange = (e) => chooseTranslation(e.target.value);
+$('backToKrv').onclick = () => chooseTranslation(KRV);
 
 applyFont();
-loadBible().then((d) => { if (d) start(d); else showImport(); });
+if (settings.translation !== NKRV) settings.translation = KRV;
+$('translation').value = settings.translation;
+chooseTranslation(settings.translation);

@@ -104,6 +104,12 @@ button { font: inherit; color: inherit; }
 @keyframes pulse { 50% { opacity: .2; } }
 
 .chart-btn { font-size: 15px; font-weight: 700; }
+.trans-row { max-width: 760px; margin: 4px auto 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; color: var(--muted); }
+.trans-row select {
+  font: inherit; font-size: 15px; color: var(--text); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 10px; padding: 4px 10px;
+}
+.linkbtn { border: none; background: none; color: var(--accent); text-decoration: underline; cursor: pointer; padding: 0; font-size: 15px; }
 .mode-row {
   max-width: 760px; margin: 6px auto 0; display: flex; align-items: center; justify-content: center; gap: 10px;
   font-size: 14px; color: var(--accent); font-weight: 600;
