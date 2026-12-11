@@ -178,3 +178,24 @@ dialog::backdrop { background: rgba(0,0,0,.4); }
 }
 .btns .primary { background: var(--accent); color: #fff; border: none; margin-left: auto; }
 details ul { padding-left: 1.2em; margin: 6px 0 0; }
+
+/* 홈 화면 추가 */
+.install-bar { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; padding: 6px 8px; border-radius: 12px; background: var(--current); font-size: 15px; }
+.install-bar img { width: 28px; height: 28px; border-radius: 7px; }
+.install-bar span { flex: 1; line-height: 1.3; }
+.install-bar button { background: var(--accent); color: #fff; border: none; border-radius: 999px; padding: 7px 14px; font-size: 15px; font-weight: 600; }
+.install-bar .x { background: none; color: var(--muted); padding: 4px 6px; font-size: 20px; }
+dialog.sheet { max-width: 420px; text-align: center; }
+dialog.sheet .settings { align-items: stretch; }
+.sheet-icon { width: 76px; height: 76px; border-radius: 18px; margin: 4px auto 0; display: block; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+dialog.sheet h2 { margin: 10px 0 4px; }
+dialog.sheet p { font-size: 17px; line-height: 1.5; }
+.big { font-size: 19px; padding: 14px 18px; border-radius: 14px; width: 100%; margin-top: 6px; }
+.big.primary { background: var(--accent); color: #fff; border: none; font-weight: 700; }
+.steps { text-align: left; font-size: 17px; line-height: 1.5; padding-left: 0; list-style: none; counter-reset: s; margin: 8px 0; }
+.steps li { counter-increment: s; position: relative; padding: 9px 0 9px 40px; border-top: 1px solid var(--line); }
+.steps li::before { content: counter(s); position: absolute; left: 0; top: 9px; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; display: grid; place-items: center; font-size: 16px; }
+.steps .ico { display: inline-flex; vertical-align: -5px; width: 24px; height: 24px; border: 1.5px solid currentColor; border-radius: 6px; align-items: center; justify-content: center; font-size: 14px; margin: 0 2px; }
+.install-arrow { position: fixed; left: 50%; bottom: 6px; transform: translateX(-50%); font-size: 44px; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.6); animation: bob 1s ease-in-out infinite; pointer-events: none; }
+@keyframes bob { 50% { transform: translate(-50%, 10px); } }
+dialog.sheet .linkbtn { color: var(--muted); font-size: 15px; padding: 10px; }

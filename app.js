@@ -815,11 +815,117 @@ function start(d) {
   updateWho();
   if (!startedOnce) {
     startedOnce = true;
-    if (SYNC_URL && !joined() && !settings.joinSkipped) openJoin();
-    else syncNow();
+    const needJoin = SYNC_URL && !joined() && !settings.joinSkipped;
+    // 처음 여는 폰이면 홈 화면 추가부터 안내하고, 닫으면 입장 창을 띄운다
+    if (inAppBrowser()) showInApp(needJoin ? () => openJoin() : null);
+    else if (canInstall() && !settings.installAsked) {
+      settings.installAsked = true; lsSet(LS_SETTINGS, settings);
+      openInstall(needJoin ? () => openJoin() : null);
+    } else if (needJoin) openJoin();
+    if (!needJoin) syncNow();
   }
+  updateInstallBar();
 }
 let startedOnce = false;
+
+/* ---------- 홈 화면에 추가 ---------- */
+const UA = navigator.userAgent;
+const IS_IOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const IS_ANDROID = /Android/i.test(UA);
+const IS_MOBILE = IS_IOS || IS_ANDROID;
+const IN_KAKAO = /KAKAOTALK/i.test(UA);
+let installEvent = null;   // 안드로이드 크롬이 주는 '설치' 기회
+let afterSheet = null;
+function inAppBrowser() {
+  return IN_KAKAO || /NAVER\(inapp|Instagram|FBAN|FBAV|FB_IAB|Line\/|BAND\/|DaumApps|KAKAOSTORY|everytimeApp|; wv\)/i.test(UA);
+}
+function standalone() {
+  return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+}
+function canInstall() { return !standalone() && (IS_MOBILE || !!installEvent) && !inAppBrowser(); }
+function iosBrowserName() { return /CriOS/.test(UA) ? '크롬' : /EdgiOS/.test(UA) ? '엣지' : /FxiOS/.test(UA) ? '파이어폭스' : '사파리'; }
+
+function updateInstallBar() {
+  const show = canInstall() && !sessionStorage.getItem('tongdok.installBarClosed');
+  $('installBar').hidden = !show;
+  $('installRow').hidden = !canInstall();
+}
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; updateInstallBar(); });
+window.addEventListener('appinstalled', () => {
+  installEvent = null; updateInstallBar();
+  if ($('installDialog').open) $('installDialog').close();
+  status('홈 화면에 추가됐어요. 다음부터는 성경통독 아이콘으로 열어 주세요.');
+});
+$('installBtn').onclick = () => openInstall();
+$('installFromSettings').onclick = () => { $('settings').close(); openInstall(); };
+$('installClose').onclick = () => { sessionStorage.setItem('tongdok.installBarClosed', '1'); updateInstallBar(); };
+
+function openInstall(then) {
+  afterSheet = then || null;
+  const steps = $('installSteps');
+  const share = '<span class="ico">⬆</span>';
+  let html = '', arrow = false;
+  $('installGo').hidden = true;
+  if (installEvent) {
+    // 안드로이드 크롬: 버튼 하나로 끝
+    html = '<li>아래 <b>지금 추가하기</b>를 누르세요.</li><li>나오는 창에서 <b>설치</b>(또는 <b>추가</b>)를 누르면 끝이에요.</li>';
+    $('installGo').hidden = false;
+  } else if (IS_IOS) {
+    const b = iosBrowserName();
+    if (b === '사파리') {
+      html = `<li>화면 아래쪽 <b>공유 버튼</b> ${share} 을 누르세요.<br><span class="small muted">안 보이면 아래쪽 <b>⋯</b> 버튼을 먼저 누르세요. 화면을 살짝 위로 올리면 아래쪽 막대가 나타나요.</span></li>`
+        + '<li>메뉴를 아래로 내려서 <b>홈 화면에 추가</b>를 누르세요.</li>'
+        + '<li>오른쪽 위 <b>추가</b>를 누르면 끝이에요.</li>';
+      arrow = true;
+    } else {
+      html = `<li>주소창 옆 <b>공유 버튼</b> ${share} 을 누르세요.</li><li><b>홈 화면에 추가</b>를 누르세요.</li><li><b>추가</b>를 누르면 끝이에요.</li>`
+        + `<li class="small muted">잘 안 되면 사파리에서 이 주소를 열어 주세요.</li>`;
+    }
+  } else if (IS_ANDROID) {
+    html = '<li>오른쪽 위 <b>⋮</b> (점 세 개) 버튼을 누르세요.</li><li><b>홈 화면에 추가</b> 또는 <b>앱 설치</b>를 누르세요.</li><li><b>추가</b>(또는 <b>설치</b>)를 누르면 끝이에요.</li>'
+      + '<li class="small muted">삼성 인터넷은 아래쪽 <b>≡</b> 메뉴 › 현재 페이지 추가 › 홈 화면이에요.</li>';
+  } else {
+    html = '<li>주소창 오른쪽의 <b>설치</b> 아이콘을 누르거나, 브라우저 메뉴에서 <b>앱 설치</b>를 고르세요.</li>';
+  }
+  steps.innerHTML = html;
+  $('installArrow').hidden = !arrow;
+  if (!$('installDialog').open) $('installDialog').showModal();
+}
+$('installGo').onclick = async () => {
+  if (!installEvent) return;
+  installEvent.prompt();
+  const r = await installEvent.userChoice.catch(() => null);
+  installEvent = null;
+  if (r && r.outcome === 'accepted') { $('installDialog').close(); }
+  updateInstallBar();
+};
+$('installLater').onclick = () => $('installDialog').close();
+$('installDialog').addEventListener('close', () => { const f = afterSheet; afterSheet = null; if (f) f(); });
+
+/* 카톡 같은 앱 안에서 열었을 때: 사파리·크롬으로 넘긴다 */
+function openOutside() {
+  const url = location.href.split('#')[0];
+  if (IN_KAKAO) location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url);
+  else if (IS_ANDROID) location.href = 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end';
+}
+function showInApp(then) {
+  afterSheet = then || null;
+  const browser = IS_IOS ? '사파리' : '크롬';
+  $('inappTitle').textContent = `${browser}에서 열어 주세요`;
+  $('inappOpen').textContent = `${browser}로 열기`;
+  const canJump = IN_KAKAO || IS_ANDROID;
+  $('inappText').textContent = canJump
+    ? `지금은 ${IN_KAKAO ? '카톡' : '다른 앱'} 안에서 열려 있어요. 여기서는 마이크와 홈 화면 추가가 잘 안 돼요. 아래 버튼을 누르면 ${browser}로 열려요.`
+    : `지금은 다른 앱 안에서 열려 있어요. 화면 오른쪽 위나 아래의 메뉴(⋯)에서 '${browser}로 열기'를 눌러 주세요.`;
+  $('inappOpen').hidden = !canJump;
+  $('inappHelp').textContent = canJump ? `${browser}가 열리면, 거기서 홈 화면에 추가하기를 안내해 드려요.` : '';
+  if (!$('inappDialog').open) $('inappDialog').showModal();
+  // 카톡은 처음 한 번 저절로 넘겨 본다
+  if (IN_KAKAO && !sessionStorage.getItem('tongdok.jumped')) { sessionStorage.setItem('tongdok.jumped', '1'); setTimeout(openOutside, 400); }
+}
+$('inappOpen').onclick = openOutside;
+$('inappStay').onclick = () => $('inappDialog').close();
+$('inappDialog').addEventListener('close', () => { const f = afterSheet; afterSheet = null; if (f) f(); });
 
 $('prevDay').onclick = () => { stopIfOn(); showReader(); if (mode === 'chapter') stepChapter(-1); else setDay(day - 1); };
 $('nextDay').onclick = () => { stopIfOn(); showReader(); if (mode === 'chapter') stepChapter(1); else setDay(day + 1); };
