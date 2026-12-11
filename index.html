@@ -11,7 +11,7 @@
 <link rel="icon" type="image/png" href="icons/favicon.png?v=1">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=1">
 <link rel="manifest" href="manifest.webmanifest?v=1">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <header class="top">
@@ -111,6 +111,7 @@
     <label id="joinCodeRow" hidden>교회 코드 <input id="joinCode" type="text" maxlength="20" autocomplete="off"></label>
     <p class="muted small">보내는 것은 셀, 이름, 다 읽은 장뿐이에요. 읽는 목소리는 저장하지 않아요. (음성 인식을 위해 애플·구글 서버로는 보내져요.)</p>
     <p id="joinMsg" class="small join-msg"></p>
+    <button type="button" id="joinInstall" class="join-install" hidden><img src="icons/icon-192.png?v=1" alt=""> 홈 화면에 추가하기</button>
     <div class="btns">
       <button type="button" id="joinSkip">혼자 쓸게요</button>
       <button type="submit" class="primary">입장</button>
@@ -151,6 +152,6 @@
   </form>
 </dialog>
 
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

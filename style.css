@@ -199,3 +199,5 @@ dialog.sheet p { font-size: 17px; line-height: 1.5; }
 .install-arrow { position: fixed; left: 50%; bottom: 6px; transform: translateX(-50%); font-size: 44px; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.6); animation: bob 1s ease-in-out infinite; pointer-events: none; }
 @keyframes bob { 50% { transform: translate(-50%, 10px); } }
 dialog.sheet .linkbtn { color: var(--muted); font-size: 15px; padding: 10px; }
+.join-install { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 11px; border-radius: 12px; border: 1.5px solid var(--accent); background: var(--current); color: var(--text); font-size: 17px; font-weight: 600; }
+.join-install img { width: 26px; height: 26px; border-radius: 6px; }

@@ -699,6 +699,7 @@ async function openJoin(msg) {
   $('joinCode').value = settings.code || '';
   $('joinMsg').textContent = msg || '';
   $('joinCodeRow').hidden = !settings.needCode;
+  $('joinInstall').hidden = !canInstall();
   if (!$('joinDialog').open) $('joinDialog').showModal();
   try {
     const r = await fetch(SYNC_URL + '?action=info').then((x) => x.json());
@@ -854,6 +855,7 @@ window.addEventListener('appinstalled', () => {
   status('홈 화면에 추가됐어요. 다음부터는 성경통독 아이콘으로 열어 주세요.');
 });
 $('installBtn').onclick = () => openInstall();
+$('joinInstall').onclick = () => openInstall();   // 입장 창 위에 겹쳐 띄우고, 닫으면 입장 창으로 돌아온다
 $('installFromSettings').onclick = () => { $('settings').close(); openInstall(); };
 $('installClose').onclick = () => { sessionStorage.setItem('tongdok.installBarClosed', '1'); updateInstallBar(); };
 
