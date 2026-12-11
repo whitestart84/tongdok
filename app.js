@@ -816,12 +816,9 @@ function start(d) {
   if (!startedOnce) {
     startedOnce = true;
     const needJoin = SYNC_URL && !joined() && !settings.joinSkipped;
-    // 처음 여는 폰이면 홈 화면 추가부터 안내하고, 닫으면 입장 창을 띄운다
+    // 홈 화면 추가 안내는 저절로 띄우지 않는다(사용자 결정). 위쪽 띠와 설정에서만 연다.
     if (inAppBrowser()) showInApp(needJoin ? () => openJoin() : null);
-    else if (canInstall() && !settings.installAsked) {
-      settings.installAsked = true; lsSet(LS_SETTINGS, settings);
-      openInstall(needJoin ? () => openJoin() : null);
-    } else if (needJoin) openJoin();
+    else if (needJoin) openJoin();
     if (!needJoin) syncNow();
   }
   updateInstallBar();
