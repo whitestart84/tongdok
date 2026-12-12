@@ -543,7 +543,8 @@ async function importProgress(file) {
 const SYNC_URL = 'https://script.google.com/macros/s/AKfycbwa46nOBmCJjctu4pca02T-utMsvym4r9pfqH3J8r-RNQ4XKtKsLx0_yPj0tHW8W5pe/exec';
 let board = null, syncTimer = null, syncing = false;
 
-function joined() { return !!(settings.cell && settings.name); }
+// 사람 구분: 이름 + 휴대폰 뒷 4자리 (셀은 1월에 바뀌므로 구분에 쓰지 않는다)
+function joined() { return !!(settings.name && /^\d{4}$/.test(settings.phone || '')); }
 function chapterIndexMap() {
   const m = new Map();
   chapterList.forEach((x, i) => m.set(`${x.b}.${x.c}`, i));
@@ -608,7 +609,7 @@ async function syncNow() {
   syncing = true;
   try {
     const res = await callSync({
-      action: 'sync', cell: settings.cell, name: settings.name, code: settings.code || '',
+      action: 'sync', name: settings.name, phone: settings.phone, group: settings.group || '', code: settings.code || '',
       done: toRanges(doneChapterSet()), partial: partialString(),
       start: settings.start, startAt: settings.startAt || 0, last: lastPlace(),
     });
@@ -656,14 +657,14 @@ function drawBoard() {
   box.hidden = false;
   if (!joined()) {
     const p = document.createElement('p'); p.className = 'small'; p.style.margin = '0 0 8px';
-    p.textContent = '셀과 이름을 넣으면 우리 셀 사람들의 진도를 함께 볼 수 있어요.';
+    p.textContent = '이름과 휴대폰 뒷자리를 넣으면 같은 사역 사람들의 진도를 함께 볼 수 있어요.';
     const b = document.createElement('button'); b.type = 'button'; b.textContent = '함께 읽기 입장';
     b.onclick = () => openJoin();
     box.append(p, b);
     return;
   }
   const h = document.createElement('h3');
-  h.textContent = `${settings.cell} 진도`;
+  h.textContent = settings.group ? `${settings.group} 진도` : '내 진도';
   box.appendChild(h);
   if (!board) {
     const p = document.createElement('p'); p.className = 'sub'; p.style.margin = '0';
@@ -673,7 +674,7 @@ function drawBoard() {
   }
   for (const m of board.members) {
     const row = document.createElement('div');
-    row.className = 'member' + (m.name === settings.name ? ' me' : '');
+    row.className = 'member' + ((m.me ?? m.name === settings.name) ? ' me' : '');
     const nm = document.createElement('div'); nm.textContent = m.name;
     const bar = document.createElement('div'); bar.className = 'bar2';
     const fill = document.createElement('div'); fill.style.width = (m.count / 1189 * 100).toFixed(1) + '%';
@@ -686,6 +687,11 @@ function drawBoard() {
     row.append(nm, bar, info, sub);
     box.appendChild(row);
   }
+  if (!settings.group) {
+    const p = document.createElement('p'); p.className = 'sub';
+    p.textContent = '설정 › 이름·사역 바꾸기에서 사역을 고르면 같은 사역 사람들의 진도가 보여요.';
+    box.appendChild(p);
+  }
   const ch = board.church;
   if (ch && ch.people) {
     const p = document.createElement('div'); p.className = 'church';
@@ -693,29 +699,59 @@ function drawBoard() {
     box.appendChild(p);
   }
 }
+// 사역 목록 채우기
+function fillGroups(list, pick) {
+  const s = $('joinGroup');
+  const want = pick !== undefined ? pick : s.value;
+  s.textContent = '';
+  const none = document.createElement('option'); none.value = ''; none.textContent = '없음';
+  s.appendChild(none);
+  const all = [...new Set([...(list || []), ...(want ? [want] : [])])];
+  for (const g of all) { const o = document.createElement('option'); o.value = g; o.textContent = g; s.appendChild(o); }
+  s.value = want || '';
+}
 async function openJoin(msg) {
-  $('joinCell').value = settings.cell || '';
   $('joinName').value = settings.name || '';
+  $('joinPhone').value = settings.phone || '';
   $('joinCode').value = settings.code || '';
   $('joinMsg').textContent = msg || '';
   $('joinCodeRow').hidden = !settings.needCode;
   $('joinInstall').hidden = !canInstall();
+  $('addGroupRow').hidden = true;
+  fillGroups(settings.groups || [], settings.group || '');
   if (!$('joinDialog').open) $('joinDialog').showModal();
   try {
     const r = await fetch(SYNC_URL + '?action=info').then((x) => x.json());
-    settings.needCode = !!r.needCode; lsSet(LS_SETTINGS, settings);
+    settings.needCode = !!r.needCode; settings.groups = r.groups || []; lsSet(LS_SETTINGS, settings);
     $('joinCodeRow').hidden = !r.needCode;
+    fillGroups(settings.groups);
   } catch { }
 }
+$('addGroupBtn').onclick = () => { $('addGroupRow').hidden = false; $('addGroupName').focus(); };
+$('addGroupOk').onclick = async () => {
+  const g = $('addGroupName').value.trim();
+  if (!g) { $('addGroupName').focus(); return; }
+  $('joinMsg').textContent = '사역을 추가하는 중…';
+  try {
+    const r = await callSync({ action: 'addGroup', group: g, code: $('joinCode').value.trim() });
+    if (!r.ok) { $('joinMsg').textContent = r.error === 'code' ? '교회 코드를 먼저 넣어 주세요.' : '추가하지 못했어요.'; return; }
+    settings.groups = r.groups; lsSet(LS_SETTINGS, settings);
+    fillGroups(r.groups, r.group);
+    $('addGroupName').value = ''; $('addGroupRow').hidden = true;
+    $('joinMsg').textContent = r.group === g ? `'${g}'을(를) 추가했어요.` : `이미 있는 '${r.group}'을(를) 골랐어요.`;
+  } catch { $('joinMsg').textContent = '인터넷 연결을 확인해 주세요.'; }
+};
 $('joinForm').onsubmit = async (e) => {
   e.preventDefault();
-  const cell = $('joinCell').value.trim(), name = $('joinName').value.trim(), code = $('joinCode').value.trim();
-  if (!cell || !name) { $('joinMsg').textContent = '셀과 이름을 모두 넣어 주세요.'; return; }
+  const name = $('joinName').value.trim(), code = $('joinCode').value.trim();
+  const phone = $('joinPhone').value.replace(/\D/g, ''), group = $('joinGroup').value;
+  if (!name) { $('joinMsg').textContent = '이름을 넣어 주세요.'; return; }
+  if (phone.length !== 4) { $('joinMsg').textContent = '휴대폰 번호 뒷자리 4개를 숫자로 넣어 주세요.'; return; }
   $('joinMsg').textContent = '확인하는 중…';
   try {
-    const res = await callSync({ action: 'board', cell, name, code });
+    const res = await callSync({ action: 'board', name, phone, group, code });
     if (!res.ok) { $('joinMsg').textContent = res.error === 'code' ? '교회 코드가 맞지 않아요.' : '입장하지 못했어요. 다시 해 주세요.'; if (res.error === 'code') $('joinCodeRow').hidden = false; return; }
-    Object.assign(settings, { cell, name, code, joinSkipped: false });
+    Object.assign(settings, { name, phone, group, code, joinSkipped: false });
     lsSet(LS_SETTINGS, settings);
     $('joinDialog').close();
     updateWho();
@@ -726,8 +762,8 @@ $('joinForm').onsubmit = async (e) => {
 $('joinSkip').onclick = () => { settings.joinSkipped = true; lsSet(LS_SETTINGS, settings); $('joinDialog').close(); };
 $('changeJoin').onclick = () => { $('settings').close(); openJoin(); };
 function updateWho() {
-  $('whoAmI').textContent = joined() ? `${settings.cell} · ${settings.name}` : '함께 읽기: 아직 입장하지 않았어요';
-  $('changeJoin').textContent = joined() ? '셀·이름 바꾸기' : '함께 읽기 입장';
+  $('whoAmI').textContent = joined() ? [settings.group, settings.name].filter(Boolean).join(' · ') : '함께 읽기: 아직 입장하지 않았어요';
+  $('changeJoin').textContent = joined() ? '이름·사역 바꾸기' : '함께 읽기 입장';
   $('changeJoin').parentElement.hidden = !SYNC_URL;
 }
 
@@ -819,7 +855,7 @@ function start(d) {
     const needJoin = SYNC_URL && !joined() && !settings.joinSkipped;
     // 홈 화면 추가 안내는 저절로 띄우지 않는다(사용자 결정). 위쪽 띠와 설정에서만 연다.
     if (inAppBrowser()) showInApp(needJoin ? () => openJoin() : null);
-    else if (needJoin) openJoin();
+    else if (needJoin) openJoin(settings.name ? '이제 휴대폰 뒷자리 4개도 넣어 주세요. 지금까지 읽은 기록은 그대로 이어져요.' : '');
     if (!needJoin) syncNow();
   }
   updateInstallBar();

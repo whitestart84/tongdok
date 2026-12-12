@@ -11,7 +11,7 @@
 <link rel="icon" type="image/png" href="icons/favicon.png?v=1">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=1">
 <link rel="manifest" href="manifest.webmanifest?v=1">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <header class="top">
@@ -105,11 +105,20 @@
 <dialog id="joinDialog">
   <form id="joinForm" class="settings">
     <h2>함께 읽기 입장</h2>
-    <p class="small">셀 이름과 내 이름을 넣으면, 다 읽은 장이 교회 기록표에 모이고 우리 셀 사람들의 진도를 볼 수 있어요.</p>
-    <label>셀 <input id="joinCell" type="text" maxlength="20" placeholder="예: 강일1셀" autocomplete="off" required></label>
+    <p class="small">이름과 휴대폰 뒷자리를 넣으면, 다 읽은 장이 교회 기록표에 모이고 같은 사역 사람들의 진도를 볼 수 있어요.</p>
+    <label>셀 <select id="joinCell" disabled><option>1월에 고를 수 있어요</option></select></label>
+    <label>사역 <select id="joinGroup"><option value="">없음</option></select></label>
+    <div class="add-group">
+      <button type="button" id="addGroupBtn" class="linkbtn">+ 목록에 없는 사역 추가</button>
+      <div id="addGroupRow" class="add-row" hidden>
+        <input id="addGroupName" type="text" maxlength="20" placeholder="예: 찬양팀" autocomplete="off">
+        <button type="button" id="addGroupOk">추가</button>
+      </div>
+    </div>
     <label>이름 <input id="joinName" type="text" maxlength="20" placeholder="예: 임형주" autocomplete="name" required></label>
+    <label>휴대폰 뒷자리 4개 <input id="joinPhone" type="tel" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="예: 1234" autocomplete="off" required></label>
     <label id="joinCodeRow" hidden>교회 코드 <input id="joinCode" type="text" maxlength="20" autocomplete="off"></label>
-    <p class="muted small">보내는 것은 셀, 이름, 다 읽은 장뿐이에요. 읽는 목소리는 저장하지 않아요. (음성 인식을 위해 애플·구글 서버로는 보내져요.)</p>
+    <p class="muted small">폰을 바꿔도 같은 이름과 뒷자리를 넣으면 기록이 돌아와요. 보내는 것은 사역, 이름, 휴대폰 뒷자리, 읽은 장뿐이고, 뒷자리는 다른 사람에게 보이지 않아요. 읽는 목소리는 저장하지 않아요. (음성 인식을 위해 애플·구글 서버로는 보내져요.)</p>
     <p id="joinMsg" class="small join-msg"></p>
     <button type="button" id="joinInstall" class="join-install" hidden><img src="icons/icon-192.png?v=1" alt=""> 홈 화면에 추가하기</button>
     <div class="btns">
@@ -152,6 +161,6 @@
   </form>
 </dialog>
 
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

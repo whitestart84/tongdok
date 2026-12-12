@@ -138,7 +138,7 @@ button { font: inherit; color: inherit; }
 .circle.done { background: var(--read); border-color: var(--read); color: #fff; font-weight: 700; }
 .circle.today { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
 
-.settings input[type=text] { font: inherit; width: 100%; margin-top: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); }
+.settings input[type=text], .settings input[type=tel], #joinForm select { font: inherit; width: 100%; margin-top: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); }
 .join-msg { color: #b23a3a; margin: 0; min-height: 1em; }
 #whoAmI { flex: 1; align-self: center; }
 .cell-board { margin: 10px 0 4px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
@@ -201,3 +201,8 @@ dialog.sheet p { font-size: 17px; line-height: 1.5; }
 dialog.sheet .linkbtn { color: var(--muted); font-size: 15px; padding: 10px; }
 .join-install { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 11px; border-radius: 12px; border: 1.5px solid var(--accent); background: var(--current); color: var(--text); font-size: 17px; font-weight: 600; }
 .join-install img { width: 26px; height: 26px; border-radius: 6px; }
+.add-group { margin: -4px 0 2px; }
+.add-group .linkbtn { font-size: 15px; padding: 4px 0; }
+.add-row { display: flex; gap: 6px; margin-top: 4px; }
+.add-row input { flex: 1; }
+#joinCell:disabled { opacity: .55; }
