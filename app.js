@@ -718,6 +718,7 @@ async function openJoin(msg) {
   $('joinCodeRow').hidden = !settings.needCode;
   $('joinInstall').hidden = !canInstall();
   $('addGroupRow').hidden = true;
+  $('joinCancel').hidden = !joined();
   fillGroups(settings.groups || [], settings.group || '');
   if (!$('joinDialog').open) $('joinDialog').showModal();
   try {
@@ -751,15 +752,24 @@ $('joinForm').onsubmit = async (e) => {
   try {
     const res = await callSync({ action: 'board', name, phone, group, code });
     if (!res.ok) { $('joinMsg').textContent = res.error === 'code' ? '교회 코드가 맞지 않아요.' : '입장하지 못했어요. 다시 해 주세요.'; if (res.error === 'code') $('joinCodeRow').hidden = false; return; }
-    Object.assign(settings, { name, phone, group, code, joinSkipped: false });
+    Object.assign(settings, { name, phone, group, code });
     lsSet(LS_SETTINGS, settings);
     $('joinDialog').close();
     updateWho();
     await syncNow();
     if (!$('chart').hidden) drawBoard();
-  } catch { $('joinMsg').textContent = '인터넷 연결을 확인해 주세요.'; }
+  } catch {
+    // 인터넷이 안 돼도 막히지 않게: 이 폰에 먼저 저장하고, 연결되면 시트로 보낸다
+    Object.assign(settings, { name, phone, group, code });
+    lsSet(LS_SETTINGS, settings);
+    $('joinDialog').close();
+    updateWho();
+    status('인터넷이 연결되면 기록을 교회 기록표로 보낼게요.');
+  }
 };
-$('joinSkip').onclick = () => { settings.joinSkipped = true; lsSet(LS_SETTINGS, settings); $('joinDialog').close(); };
+// 입장해야만 쓸 수 있다(2026-12-12 결정). 이미 입장한 사람이 이름·사역을 바꾸러 왔을 때만 닫을 수 있다.
+$('joinCancel').onclick = () => $('joinDialog').close();
+$('joinDialog').addEventListener('cancel', (e) => { if (!joined()) e.preventDefault(); });
 $('changeJoin').onclick = () => { $('settings').close(); openJoin(); };
 function updateWho() {
   $('whoAmI').textContent = joined() ? [settings.group, settings.name].filter(Boolean).join(' · ') : '함께 읽기: 아직 입장하지 않았어요';
@@ -852,7 +862,7 @@ function start(d) {
   updateWho();
   if (!startedOnce) {
     startedOnce = true;
-    const needJoin = SYNC_URL && !joined() && !settings.joinSkipped;
+    const needJoin = SYNC_URL && !joined();
     // 홈 화면 추가 안내는 저절로 띄우지 않는다(사용자 결정). 위쪽 띠와 설정에서만 연다.
     if (inAppBrowser()) showInApp(needJoin ? () => openJoin() : null);
     else if (needJoin) openJoin(settings.name ? '이제 휴대폰 뒷자리 4개도 넣어 주세요. 지금까지 읽은 기록은 그대로 이어져요.' : '');
