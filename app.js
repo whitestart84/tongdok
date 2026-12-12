@@ -1040,7 +1040,7 @@ async function sendDaily() {
     await callSync(Object.assign(ident(), { action: 'daily', date: d, word: wordCount(d), pray: prayedAt(d), grace: graceOf(d) }));
   } catch { /* 다음에 다시 보낸다 */ }
 }
-let teamHistory = null, prayers = null, interOpen = false;
+let teamHistory = null, prayers = null, interOpen = false, teamOpen = '';
 async function loadHistory() {
   if (!SYNC_URL || !joined()) return;
   try {
@@ -1208,23 +1208,40 @@ function renderHistory() {
     tb.appendChild(tr);
   }
   box.append(sum, cap, tb);
-  $('historyTeamTitle').textContent = settings.group ? `${settings.group} 팀원 기록` : '';
+  // 팀원 기록: 제목 아래 내 사역팀·셀 버튼. 누르면 그 팀 표가 펼쳐진다(목록이 길어지지 않게).
+  $('historyTeamTitle').textContent = '팀원 기록';
   const tbox = $('historyTeam'); tbox.textContent = '';
-  if (!settings.group) return;
-  if (!teamHistory) { tbox.innerHTML = '<p class="muted small">불러오는 중…</p>'; return; }
-  const cap2 = document.createElement('p'); cap2.className = 'muted small';
-  cap2.textContent = '오늘 말씀묵상·기도를 했는지와, 최근 7일 동안 한 날 수(말씀·기도)예요.';
-  const t2 = document.createElement('table'); t2.className = 'hist-table team-table';
-  t2.innerHTML = '<tr><th>이름</th><th>말씀</th><th>기도</th><th>7일</th></tr>';
-  const mark = (b) => (b ? '<span class="ok">✓</span>' : '·');
-  for (const m of teamHistory) {
-    const tr = document.createElement('tr'); if (m.me) tr.className = 'me';
-    const nm = document.createElement('td'); nm.textContent = m.name;
-    tr.appendChild(nm);
-    tr.insertAdjacentHTML('beforeend', `<td>${mark(m.today.w)}</td><td>${mark(m.today.p)}</td><td class="small">${m.week.w}·${m.week.p}</td>`);
-    t2.appendChild(tr);
+  const groups = [];
+  if (settings.group) groups.push({ key: 'group', label: settings.group });
+  groups.push({ key: 'cell', label: settings.cellPicked || '셀', off: !settings.cellPicked });
+  for (const g of groups) {
+    const open = teamOpen === g.key;
+    const btn = document.createElement('button'); btn.type = 'button';
+    btn.className = 'team-toggle' + (open ? ' open' : '');
+    btn.disabled = !!g.off;
+    btn.innerHTML = '<span></span><span class="arrow"></span>';
+    btn.firstChild.textContent = g.off ? `${g.label} (1월부터)` : g.label;
+    btn.lastChild.textContent = g.off ? '' : open ? '▲' : '▼';
+    btn.onclick = () => { teamOpen = open ? '' : g.key; renderHistory(); if (teamOpen) loadHistory(); };
+    tbox.appendChild(btn);
+    if (!open) continue;
+    const panel = document.createElement('div'); panel.className = 'team-panel';
+    tbox.appendChild(panel);
+    if (!teamHistory) { panel.innerHTML = '<p class="muted small">불러오는 중…</p>'; continue; }
+    const cap2 = document.createElement('p'); cap2.className = 'muted small';
+    cap2.textContent = '오늘 말씀묵상·기도를 했는지와, 최근 7일 동안 한 날 수(말씀·기도)예요.';
+    const t2 = document.createElement('table'); t2.className = 'hist-table team-table';
+    t2.innerHTML = '<tr><th>이름</th><th>말씀</th><th>기도</th><th>7일</th></tr>';
+    const mark = (x) => (x ? '<span class="ok">✓</span>' : '·');
+    for (const m of teamHistory) {
+      const tr = document.createElement('tr'); if (m.me) tr.className = 'me';
+      const nm = document.createElement('td'); nm.textContent = m.name;
+      tr.appendChild(nm);
+      tr.insertAdjacentHTML('beforeend', `<td>${mark(m.today.w)}</td><td>${mark(m.today.p)}</td><td class="small">${m.week.w}·${m.week.p}</td>`);
+      t2.appendChild(tr);
+    }
+    panel.append(cap2, t2);
   }
-  tbox.append(cap2, t2);
 }
 /* 주신 마음: 그날 1장이라도 다 읽고 홈으로 오면 하루 한 번 묻는다. 하나를 고르고, 없으면 기타에 적는다. */
 const GRACES = ['감사', '은혜', '소망', '회개', '결단', '평안', '위로', '기쁨', '사랑', '믿음',

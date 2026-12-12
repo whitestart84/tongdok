@@ -283,3 +283,10 @@ body.on-sub .top, body.on-sub .reader, body.on-sub .bar, body.on-sub #chart, bod
 #graceEtc { font: inherit; width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); }
 .grace-line { display: block; width: 100%; margin: -4px 0 12px; padding: 6px 4px; border: none; background: none; color: var(--muted); font-size: 15px; text-align: right; }
 .grace-line b { color: var(--accent); }
+
+/* 팀원 기록: 사역팀·셀 버튼을 눌러 펼치기 */
+.team-toggle { display: flex; justify-content: space-between; align-items: center; width: 100%; margin: 8px 0 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--card, var(--bg)); color: var(--text); font-size: 18px; font-weight: 700; text-align: left; }
+.team-toggle .arrow { color: var(--muted); font-size: 14px; }
+.team-toggle:disabled { color: var(--muted); font-weight: 400; opacity: .7; }
+.team-toggle.open { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.team-panel { border: 1px solid var(--line); border-top: none; border-radius: 0 0 14px 14px; padding: 4px 10px 10px; }
