@@ -1,6 +1,6 @@
 {
-  "name": "성경통독",
-  "short_name": "성경통독",
+  "name": "하나님 앞에서",
+  "short_name": "하나님 앞에서",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -244,3 +244,42 @@ body.on-sub .top, body.on-sub .reader, body.on-sub .bar, body.on-sub #chart, bod
 .hist-sum b { display: block; font-size: 24px; color: var(--accent); }
 .hist-team-title { margin: 26px 0 6px; }
 .ok { color: var(--read); font-weight: 700; }
+
+/* 팀 기도제목 */
+.prayer { padding: 14px; margin-bottom: 10px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.prayer.answered { background: var(--read-bg); border-color: var(--read); }
+.prayer .who { font-size: 14px; color: var(--muted); margin-bottom: 4px; }
+.prayer .txt { font-size: 19px; line-height: 1.5; margin-bottom: 10px; word-break: keep-all; }
+.prayer .acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.prayer .acts button { border-radius: 999px; padding: 7px 13px; font-size: 15px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+.prayer .acts .amen { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.prayer .acts .amen.on { background: var(--accent); color: #fff; }
+.prayer .acts .mine { margin-left: auto; font-size: 14px; }
+#interDone.done { background: var(--read); }
+#teamView .history-btn { margin: 6px 0 14px; }
+#prayerText { font: inherit; width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); resize: vertical; }
+.team-table td:nth-child(2), .team-table td:nth-child(3), .team-table td:nth-child(4) { width: 44px; }
+.team-table tr.me td { font-weight: 700; }
+
+/* 기도 화면: 5. 중보기도, 중보요청 */
+.pray-list li.inter { cursor: pointer; }
+.pray-list li.inter .arrow { float: right; color: var(--muted); }
+.inter-list { margin-top: 10px; font-size: 17px; }
+.inter-item { padding: 10px 0; border-top: 1px solid var(--line); }
+.inter-item .who { font-size: 14px; color: var(--muted); }
+.inter-item.done { opacity: .6; }
+.inter-item .row2 { display: flex; gap: 8px; align-items: flex-start; }
+.inter-item .row2 .t { flex: 1; }
+.inter-item button { border-radius: 999px; padding: 5px 12px; font-size: 14px; border: 1px solid var(--read); background: none; color: var(--read); white-space: nowrap; }
+.ask-btn { display: block; margin: 34px auto 0; border: none; background: none; color: var(--muted); text-decoration: underline; font-size: 15px; padding: 10px; }
+.to-row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 17px; }
+.to-row label { display: inline-flex; align-items: center; gap: 4px; }
+.to-row label.off { color: var(--muted); }
+
+/* 주신 마음 */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 6px 0 10px; }
+.chips button { border-radius: 999px; padding: 9px 15px; font-size: 17px; border: 1.5px solid var(--line); background: var(--bg); color: var(--text); }
+.chips button.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+#graceEtc { font: inherit; width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); }
+.grace-line { display: block; width: 100%; margin: -4px 0 12px; padding: 6px 4px; border: none; background: none; color: var(--muted); font-size: 15px; text-align: right; }
+.grace-line b { color: var(--accent); }
