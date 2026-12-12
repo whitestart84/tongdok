@@ -1182,32 +1182,83 @@ $('prayerForm').onsubmit = async (e) => {
     interOpen = true; renderPray();
   } catch { $('prayerMsg').textContent = '인터넷 연결을 확인해 주세요.'; }
 };
+/* 나의 기록: 주 단위(7줄 표)와 월 단위(달력)로 나눠 보고, ‹ › 로 앞뒤를 넘긴다 */
+let histMode = 'week', histOffset = 0;
+function ymd(t) { return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; }
+function histDays() {
+  const now = new Date(); now.setHours(0, 0, 0, 0);
+  const days = [];
+  let label;
+  if (histMode === 'week') {
+    const s = new Date(now); s.setDate(s.getDate() - s.getDay() + histOffset * 7);   // 일요일부터
+    for (let i = 0; i < 7; i++) { const t = new Date(s); t.setDate(s.getDate() + i); days.push(ymd(t)); }
+    const e = new Date(s); e.setDate(s.getDate() + 6);
+    label = histOffset === 0 ? '이번 주' : histOffset === -1 ? '지난주' : `${s.getMonth() + 1}/${s.getDate()} ~ ${e.getMonth() + 1}/${e.getDate()}`;
+  } else {
+    const s = new Date(now.getFullYear(), now.getMonth() + histOffset, 1);
+    const n = new Date(s.getFullYear(), s.getMonth() + 1, 0).getDate();
+    for (let i = 1; i <= n; i++) days.push(ymd(new Date(s.getFullYear(), s.getMonth(), i)));
+    label = `${s.getFullYear()}년 ${s.getMonth() + 1}월`;
+  }
+  return { days, label, today: ymd(now) };
+}
 function renderHistory() {
   const box = $('historyMine'); box.textContent = '';
   const total = bible ? doneChapterSet().size : 0;
+  const { days, label, today } = histDays();
   let wDays = 0, pDays = 0;
-  const rows = [];
-  for (let i = 0; i < 14; i++) {
-    const d = dayKey(-i), n = wordCount(d), p = prayedAt(d);
-    if (n >= WORD_MIN) wDays++;
-    if (p) pDays++;
-    rows.push([d, n, p]);
+  for (const d of days) { if (wordCount(d) >= WORD_MIN) wDays++; if (prayedAt(d)) pDays++; }
+  // 주·월 고르기
+  const tabs = document.createElement('div'); tabs.className = 'hist-tabs';
+  for (const [k, t] of [['week', '주별'], ['month', '월별']]) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = t;
+    b.className = histMode === k ? 'on' : '';
+    b.onclick = () => { histMode = k; histOffset = 0; renderHistory(); };
+    tabs.appendChild(b);
   }
+  // ‹ 기간 ›
+  const nav = document.createElement('div'); nav.className = 'hist-nav';
+  const prev = document.createElement('button'); prev.type = 'button'; prev.textContent = '‹'; prev.setAttribute('aria-label', '앞으로');
+  const next = document.createElement('button'); next.type = 'button'; next.textContent = '›'; next.setAttribute('aria-label', '뒤로');
+  next.disabled = histOffset >= 0;
+  prev.onclick = () => { histOffset--; renderHistory(); };
+  next.onclick = () => { if (histOffset < 0) { histOffset++; renderHistory(); } };
+  const lab = document.createElement('b'); lab.textContent = label;
+  nav.append(prev, lab, next);
   const sum = document.createElement('div'); sum.className = 'hist-sum';
-  sum.innerHTML = `<div><b>${total}</b>다 읽은 장</div><div><b>${wDays}</b>말씀묵상 날</div><div><b>${pDays}</b>기도한 날</div>`;
-  const cap = document.createElement('p'); cap.className = 'muted small'; cap.textContent = '최근 14일 기록이에요. (말씀묵상: 그날 1장 이상 다 읽음, 권장 3장)';
-  const tb = document.createElement('table'); tb.className = 'hist-table';
-  tb.innerHTML = '<tr><th>날짜</th><th>말씀묵상</th><th>주신 마음</th><th>기도</th></tr>';
-  for (const [d, n, p] of rows) {
-    const tr = document.createElement('tr');
-    const td = (html) => { const c = document.createElement('td'); c.innerHTML = html; tr.appendChild(c); };
-    td(dateLabel(d));
-    td(n >= WORD_MIN ? `<span class="ok">✓</span> ${n}장` : n ? `${n}장` : '·');
-    const gc = document.createElement('td'); gc.className = 'small'; gc.textContent = graceOf(d).replace(/^기타:\s*/, '') || '·'; tr.appendChild(gc);
-    td(p ? `<span class="ok">✓</span>` : '·');
-    tb.appendChild(tr);
+  sum.innerHTML = `<div><b>${wDays}</b>말씀묵상 날</div><div><b>${pDays}</b>기도한 날</div><div><b>${total}</b>지금까지 읽은 장</div>`;
+  box.append(tabs, nav, sum);
+  if (histMode === 'week') {
+    const tb = document.createElement('table'); tb.className = 'hist-table';
+    tb.innerHTML = '<tr><th>날짜</th><th>말씀묵상</th><th>주신 마음</th><th>기도</th></tr>';
+    for (const d of days) {
+      const n = wordCount(d), p = prayedAt(d);
+      const tr = document.createElement('tr'); if (d === today) tr.className = 'me';
+      const td = (html) => { const c = document.createElement('td'); c.innerHTML = html; tr.appendChild(c); };
+      td(dateLabel(d));
+      if (d > today) { td(''); td(''); td(''); tb.appendChild(tr); continue; }
+      td(n >= WORD_MIN ? `<span class="ok">✓</span> ${n}장` : '·');
+      const gc = document.createElement('td'); gc.className = 'small'; gc.textContent = graceOf(d).replace(/^기타:\s*/, '') || '·'; tr.appendChild(gc);
+      td(p ? `<span class="ok">✓</span>` : '·');
+      tb.appendChild(tr);
+    }
+    box.appendChild(tb);
+  } else {
+    const cal = document.createElement('div'); cal.className = 'hist-cal';
+    for (const w of WEEK) { const h = document.createElement('div'); h.className = 'wd'; h.textContent = w; cal.appendChild(h); }
+    const [y, m] = days[0].split('-').map(Number);
+    const pad = new Date(y, m - 1, 1).getDay();
+    for (let i = 0; i < pad; i++) cal.appendChild(document.createElement('div'));
+    for (const d of days) {
+      const c = document.createElement('div'); c.className = 'day' + (d === today ? ' today' : '') + (d > today ? ' future' : '');
+      const n = wordCount(d), p = prayedAt(d), g = graceOf(d).replace(/^기타:\s*/, '');
+      c.innerHTML = `<span class="dn">${Number(d.slice(8))}</span><span class="mk">${n >= WORD_MIN ? '📖' : ''}${p ? '🙏' : ''}</span>`;
+      if (g) { const gs = document.createElement('span'); gs.className = 'gr'; gs.textContent = g; c.appendChild(gs); }
+      cal.appendChild(c);
+    }
+    const cap = document.createElement('p'); cap.className = 'muted small'; cap.textContent = '📖 말씀묵상 · 🙏 기도 · 글자는 그날 주신 마음';
+    box.append(cal, cap);
   }
-  box.append(sum, cap, tb);
   // 팀원 기록: 제목 아래 내 사역팀·셀 버튼. 누르면 그 팀 표가 펼쳐진다(목록이 길어지지 않게).
   $('historyTeamTitle').textContent = '팀원 기록';
   const tbox = $('historyTeam'); tbox.textContent = '';
