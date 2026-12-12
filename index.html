@@ -11,11 +11,50 @@
 <link rel="icon" type="image/png" href="icons/favicon.png?v=1">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=1">
 <link rel="manifest" href="manifest.webmanifest?v=1">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
+<section id="home" class="home" hidden>
+  <div class="home-head">
+    <h1>하나님 앞에서</h1>
+    <div id="homeDate" class="home-date"></div>
+    <button id="homeSettings" class="icon" aria-label="설정">⚙</button>
+  </div>
+  <button id="cardWord" class="card" type="button">
+    <span class="card-ico">📖</span>
+    <span class="card-text"><b>말씀묵상</b><small id="wordSub"></small></span>
+    <span class="card-check" id="wordCheck"></span>
+  </button>
+  <button id="cardPray" class="card" type="button">
+    <span class="card-ico">🙏</span>
+    <span class="card-text"><b>개인 기도</b><small id="praySub"></small></span>
+    <span class="card-check" id="prayCheck"></span>
+  </button>
+  <button id="cardTeam" class="card team" type="button" hidden>
+    <span class="card-ico">🤝</span>
+    <span class="card-text"><b id="teamTitle"></b><small>곧 열려요</small></span>
+    <span class="card-check"></span>
+  </button>
+  <button id="openHistory" class="history-btn" type="button">나의 기록 보기</button>
+</section>
+
+<section id="prayView" class="subpage" hidden>
+  <div class="sub-head"><button class="back" type="button" data-home>‹ 홈</button><h2>개인 기도</h2></div>
+  <ol id="prayList" class="pray-list"></ol>
+  <button id="prayDone" class="big primary" type="button">기도했어요</button>
+  <p id="prayDoneNote" class="muted small center"></p>
+</section>
+
+<section id="history" class="subpage" hidden>
+  <div class="sub-head"><button class="back" type="button" data-home>‹ 홈</button><h2>나의 기록</h2></div>
+  <div id="historyMine"></div>
+  <h3 id="historyTeamTitle" class="hist-team-title"></h3>
+  <p id="historyTeam" class="muted small"></p>
+</section>
+
 <header class="top">
   <div class="row">
+    <button id="goHome" class="icon" aria-label="홈">⌂</button>
     <button id="prevDay" class="icon" aria-label="전날">‹</button>
     <div class="title">
       <div id="dayLabel" class="day">불러오는 중…</div>
@@ -161,6 +200,6 @@
   </form>
 </dialog>
 
-<script src="app.js?v=10"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

@@ -269,14 +269,31 @@ function verseKeys(it) {
 function toggleRead(i) {
   const it = items[i];
   const on = !isRead(it);
+  const was = chapterState(it.b, it.c);
   for (const k of verseKeys(it)) { if (on) readMap[k] = 1; else delete readMap[k]; }
+  logIfFinished(it, was);
   saveRead();
   if (i === pos && isRead(it)) pos = nextUnread(i);
   refresh(false);
 }
 function markRead(i) {
-  for (const k of verseKeys(items[i])) readMap[k] = 1;
+  const it = items[i];
+  const was = chapterState(it.b, it.c);
+  for (const k of verseKeys(it)) readMap[k] = 1;
+  logIfFinished(it, was);
   saveRead();
+}
+/* 날짜별로 그날 다 읽은 장을 적어 둔다(매일 체크의 말씀묵상 3장 판정용) */
+const LS_LOG = 'tongdok.log', LS_DAILY = 'tongdok.daily';
+let logMap = lsGet(LS_LOG, {});     // "2026-12-12" -> [장 순번...]
+let daily = lsGet(LS_DAILY, {});    // "2026-12-12" -> { pray: "07:25" }
+function logIfFinished(it, was) {
+  if (was === 2 || chapterState(it.b, it.c) !== 2) return;
+  const i = chapterList.findIndex((x) => x.b === it.b && x.c === it.c);
+  if (i < 0) return;
+  const d = todayStr();
+  const arr = logMap[d] || (logMap[d] = []);
+  if (!arr.includes(i)) { arr.push(i); lsSet(LS_LOG, logMap); }
 }
 function refresh(scroll) {
   let total = 0, got = 0;
@@ -485,6 +502,7 @@ function drawChart() {
 }
 function showChart() {
   stopIfOn();
+  leaveHome();
   drawChart();
   drawBoard();
   syncNow();
@@ -494,6 +512,7 @@ function showChart() {
   window.scrollTo(0, 0);
 }
 function showReader() {
+  leaveHome();
   $('chart').hidden = true;
   $('reader').hidden = false;
   document.querySelector('.bar').hidden = false;
@@ -775,6 +794,7 @@ function updateWho() {
   $('whoAmI').textContent = joined() ? [settings.group, settings.name].filter(Boolean).join(' · ') : '함께 읽기: 아직 입장하지 않았어요';
   $('changeJoin').textContent = joined() ? '이름·사역 바꾸기' : '함께 읽기 입장';
   $('changeJoin').parentElement.hidden = !SYNC_URL;
+  if (!$('home').hidden) renderHome();
 }
 
 /* ---------- 시작 ---------- */
@@ -862,6 +882,7 @@ function start(d) {
   updateWho();
   if (!startedOnce) {
     startedOnce = true;
+    showHome();   // 첫 화면은 '하나님 앞에서'
     const needJoin = SYNC_URL && !joined();
     // 홈 화면 추가 안내는 저절로 띄우지 않는다(사용자 결정). 위쪽 띠와 설정에서만 연다.
     if (inAppBrowser()) showInApp(needJoin ? () => openJoin() : null);
@@ -972,7 +993,112 @@ $('inappOpen').onclick = openOutside;
 $('inappStay').onclick = () => $('inappDialog').close();
 $('inappDialog').addEventListener('close', () => { const f = afterSheet; afterSheet = null; if (f) f(); });
 
-$('prevDay').onclick = () => { stopIfOn(); showReader(); if (mode === 'chapter') stepChapter(-1); else setDay(day - 1); };
+/* ---------- 홈: 하나님 앞에서 ---------- */
+// 개인 기도 목록. 바꾸려면 여기만 고치면 된다.
+const PRAYERS = [
+  '예배를 위해 기도합니다.',
+  '담임 목사님을 위해 기도합니다.',
+  '예배사역팀을 위해 기도합니다.',
+  '개인을 위해 기도합니다.',
+];
+const WORD_MIN = 3;   // 하루 3장 이상 다 읽으면 말씀묵상 완료
+const WEEK = '일월화수목금토';
+function dateLabel(s, withDay) {
+  const [y, m, d] = s.split('-').map(Number);
+  const w = WEEK[new Date(y, m - 1, d).getDay()];
+  return withDay ? `${m}월 ${d}일 (${w})` : `${m}/${d}(${w})`;
+}
+function dayKey(offset) {
+  const t = new Date(); t.setDate(t.getDate() + offset);
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+}
+function wordCount(d) { return (logMap[d] || []).length; }
+function prayedAt(d) { return (daily[d] && daily[d].pray) || ''; }
+function nowHM() { const t = new Date(); return `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`; }
+
+function leaveHome() {
+  document.body.classList.remove('on-home', 'on-sub');
+  $('home').hidden = true; $('prayView').hidden = true; $('history').hidden = true;
+}
+function showSub(id) {
+  stopIfOn(); leaveHome();
+  document.body.classList.add('on-sub');
+  $(id).hidden = false;
+  window.scrollTo(0, 0);
+}
+function showHome() {
+  stopIfOn(); leaveHome();
+  document.body.classList.add('on-home');
+  $('home').hidden = false;
+  renderHome();
+  window.scrollTo(0, 0);
+}
+function renderHome() {
+  const d = todayStr();
+  $('homeDate').textContent = dateLabel(d, true);
+  const n = wordCount(d), wDone = n >= WORD_MIN;
+  $('wordSub').textContent = wDone ? `오늘 ${n}장 읽었어요` : `오늘 ${n} / ${WORD_MIN}장`;
+  $('wordCheck').textContent = wDone ? '✓' : '›';
+  $('cardWord').classList.toggle('done', wDone);
+  const p = prayedAt(d);
+  $('praySub').textContent = p ? `${p}에 기도했어요` : `${PRAYERS.length}가지 기도`;
+  $('prayCheck').textContent = p ? '✓' : '›';
+  $('cardPray').classList.toggle('done', !!p);
+  $('cardTeam').hidden = !settings.group;
+  $('teamTitle').textContent = `${settings.group || ''} 중보요청 기도제목`;
+}
+function renderPray() {
+  const box = $('prayList'); box.textContent = '';
+  for (const t of PRAYERS) { const li = document.createElement('li'); li.textContent = t; box.appendChild(li); }
+  const p = prayedAt(todayStr());
+  $('prayDone').textContent = p ? '오늘 기도 완료 ✓' : '기도했어요';
+  $('prayDone').classList.toggle('done', !!p);
+  $('prayDoneNote').textContent = p ? '잘못 눌렀으면 한 번 더 누르면 취소돼요.' : '기도를 마치면 눌러 주세요.';
+}
+$('prayDone').onclick = () => {
+  const d = todayStr();
+  daily[d] = daily[d] || {};
+  if (daily[d].pray) delete daily[d].pray; else daily[d].pray = nowHM();
+  lsSet(LS_DAILY, daily);
+  renderPray();
+};
+function renderHistory() {
+  const box = $('historyMine'); box.textContent = '';
+  const total = bible ? doneChapterSet().size : 0;
+  let wDays = 0, pDays = 0;
+  const rows = [];
+  for (let i = 0; i < 14; i++) {
+    const d = dayKey(-i), n = wordCount(d), p = prayedAt(d);
+    if (n >= WORD_MIN) wDays++;
+    if (p) pDays++;
+    rows.push([d, n, p]);
+  }
+  const sum = document.createElement('div'); sum.className = 'hist-sum';
+  sum.innerHTML = `<div><b>${total}</b>다 읽은 장</div><div><b>${wDays}</b>말씀묵상 날</div><div><b>${pDays}</b>기도한 날</div>`;
+  const cap = document.createElement('p'); cap.className = 'muted small'; cap.textContent = '최근 14일 기록이에요. (말씀묵상: 그날 3장 이상 다 읽음)';
+  const tb = document.createElement('table'); tb.className = 'hist-table';
+  tb.innerHTML = '<tr><th>날짜</th><th>말씀묵상</th><th>개인 기도</th></tr>';
+  for (const [d, n, p] of rows) {
+    const tr = document.createElement('tr');
+    const td = (html) => { const c = document.createElement('td'); c.innerHTML = html; tr.appendChild(c); };
+    td(dateLabel(d));
+    td(n >= WORD_MIN ? `<span class="ok">✓</span> ${n}장` : n ? `${n}장` : '·');
+    td(p ? `<span class="ok">✓</span>` : '·');
+    tb.appendChild(tr);
+  }
+  box.append(sum, cap, tb);
+  $('historyTeamTitle').textContent = settings.group ? `${settings.group} 팀원 기록` : '';
+  $('historyTeam').textContent = settings.group ? '팀원 기록은 다음 단계에서 보여 드려요.' : '';
+}
+$('cardWord').onclick = () => { showReader(); if (mode === 'day') goToday(); refresh(true); };
+$('cardPray').onclick = () => { showSub('prayView'); renderPray(); };
+$('cardTeam').onclick = () => { $('teamTitle').nextElementSibling.textContent = '다음 단계에서 열려요'; };
+$('openHistory').onclick = () => { showSub('history'); renderHistory(); };
+document.querySelectorAll('[data-home]').forEach((b) => { b.onclick = showHome; });
+$('goHome').onclick = showHome;
+$('homeSettings').onclick = () => $('openSettings').click();
+
+$('prevDay').onclick =() => { stopIfOn(); showReader(); if (mode === 'chapter') stepChapter(-1); else setDay(day - 1); };
 $('nextDay').onclick = () => { stopIfOn(); showReader(); if (mode === 'chapter') stepChapter(1); else setDay(day + 1); };
 $('openChart').onclick = () => { if ($('chart').hidden) showChart(); else showReader(); };
 $('closeChart').onclick = () => { showReader(); refresh(true); };
