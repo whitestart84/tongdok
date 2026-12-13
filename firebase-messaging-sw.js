@@ -1,5 +1,5 @@
 // 저녁 8시 알림 "동산"을 받는 서비스 워커. 앱이 꺼져 있을 때 알림을 띄운다.
-importScripts('firebase-config.js?v=1');
+importScripts('firebase-config.js?v=2');
 importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js');
 firebase.initializeApp(self.FIREBASE_CONFIG);
