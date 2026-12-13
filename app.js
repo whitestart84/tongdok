@@ -1398,15 +1398,16 @@ function renderHistory() {
     tbox.appendChild(panel);
     if (!teamHistory) { panel.innerHTML = '<p class="muted small">불러오는 중…</p>'; continue; }
     const cap2 = document.createElement('p'); cap2.className = 'muted small';
-    cap2.textContent = '오늘 말씀묵상·기도·예배준비를 했는지와, 최근 7일 동안 한 날 수(말씀·기도)예요.';
+    cap2.textContent = '오늘 말씀묵상·기도·예배준비를 했는지예요.';
     const t2 = document.createElement('table'); t2.className = 'hist-table team-table';
-    t2.innerHTML = '<tr><th>이름</th><th>말씀</th><th>기도</th><th>준비</th><th>7일</th></tr>';
+    t2.innerHTML = '<tr><th>이름</th><th>말씀</th><th>기도</th><th>준비</th></tr>';
     const mark = (x) => (x ? '<span class="ok">✓</span>' : '·');
-    for (const m of teamHistory) {
+    // 점수·순위처럼 보이지 않게 이름 순으로 보여 준다
+    for (const m of [...teamHistory].sort((a, b) => a.name.localeCompare(b.name, 'ko'))) {
       const tr = document.createElement('tr'); if (m.me) tr.className = 'me';
       const nm = document.createElement('td'); nm.textContent = m.name;
       tr.appendChild(nm);
-      tr.insertAdjacentHTML('beforeend', `<td>${mark(m.today.w)}</td><td>${mark(m.today.p)}</td><td>${mark(m.today.r)}</td><td class="small">${m.week.w}·${m.week.p}</td>`);
+      tr.insertAdjacentHTML('beforeend', `<td>${mark(m.today.w)}</td><td>${mark(m.today.p)}</td><td>${mark(m.today.r)}</td>`);
       t2.appendChild(tr);
     }
     panel.append(cap2, t2);
