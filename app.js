@@ -1536,9 +1536,10 @@ $('translation').value = settings.translation;
 chooseTranslation(settings.translation);
 
 
-/* ---------- 저녁 8시 알림 "동산" ----------
- * '알림 받기'를 누르면 이 기기의 알림 토큰을 시트 '알림' 탭에 보낸다.
- * 매일 20시에 시트 스크립트가 오늘 말씀묵상이나 기도를 안 한 사람에게 보낸다.
+/* ---------- 저녁 9시 알림 "동산" ----------
+ * 켜고 끄는 게 아니라, 알림을 한 번 허용하면 그날 안 한 날에만 온다(2026-12-13 사용자 결정).
+ * 허용하면 이 기기의 알림 토큰을 시트 '알림' 탭에 보낸다.
+ * 매일 21시에 시트 스크립트가 오늘 말씀묵상이나 기도를 안 한 사람에게 보낸다.
  * 아이폰은 홈 화면에 추가한 앱(iOS 16.4 이상)에서만 받을 수 있다.
  */
 const FB_VER = '10.12.2';
@@ -1583,26 +1584,33 @@ async function pushEnable() {
     if (!r.ok) throw new Error(r.error);
     settings.pushToken = token; lsSet(LS_SETTINGS, settings);
     renderPushUi();
-    alert('저녁 8시 알림을 켰어요. 그날 말씀묵상이나 기도를 아직 안 했으면 "동산" 알림이 와요.');
+    alert('알림을 허용했어요. 그날 말씀묵상이나 기도를 아직 안 했으면 저녁 9시에 "동산" 알림이 와요.');
   } catch (e) { alert('알림을 켜지 못했어요. 잠시 뒤에 다시 해 주세요.'); }
-}
-async function pushDisable() {
-  const token = settings.pushToken;
-  settings.pushToken = ''; lsSet(LS_SETTINGS, settings);
-  renderPushUi();
-  try { await callSync(Object.assign(ident(), { action: 'pushOff', token })); } catch { }
-  try { const { m } = await fbMessaging(); await m.deleteToken(); } catch { }
 }
 function renderPushUi() {
   const on = pushOnNow(), show = pushConfigured() && SYNC_URL;
   $('pushHome').hidden = !show || on || !joined();
   $('pushRow').hidden = !show;
-  $('pushState').textContent = on ? '🔔 저녁 8시 알림 켜짐' : '🔕 저녁 8시 알림 꺼짐';
-  $('pushToggle').textContent = on ? '알림 끄기' : '알림 켜기';
+  const denied = pushSupported() && Notification.permission === 'denied';
+  $('pushState').textContent = on ? '🔔 저녁 9시 알림 받는 중' : denied ? '🔕 알림이 막혀 있어요(휴대폰 설정에서 허용)' : '🔕 저녁 9시 알림을 아직 허용하지 않았어요';
+  $('pushToggle').hidden = on;
   $('pushTestBtn').hidden = !on;
 }
 $('pushHome').onclick = pushEnable;
-$('pushToggle').onclick = () => { if (pushOnNow()) pushDisable(); else pushEnable(); };
+$('pushToggle').onclick = pushEnable;
+// 홈에 올 때, 아직 허용하지 않은 사람에게 하루 한 번 안내 창을 띄운다(허용은 버튼을 눌러야 물을 수 있다)
+function maybeAskPush() {
+  if (!pushConfigured() || !joined() || pushOnNow() || !pushSupported()) return;
+  if (Notification.permission === 'denied') return;
+  if (IS_IOS && !standalone()) return;
+  if (document.querySelector('dialog[open]')) return;
+  const t = todayStr();
+  if (settings.pushAsked === t) return;
+  settings.pushAsked = t; lsSet(LS_SETTINGS, settings);
+  $('pushDialog').showModal();
+}
+$('pushAllow').onclick = () => { $('pushDialog').close(); pushEnable(); };
+$('pushLater').onclick = () => $('pushDialog').close();
 $('pushTestBtn').onclick = async () => {
   try {
     const r = await callSync(Object.assign(ident(), { action: 'pushTest' }));
@@ -1612,6 +1620,7 @@ $('pushTestBtn').onclick = async () => {
 // 켜 둔 기기는 열 때마다 토큰이 바뀌었는지 확인해서 시트에 다시 알린다
 (async () => {
   renderPushUi();
+  setTimeout(() => { if (!$('home').hidden) maybeAskPush(); }, 1500);
   if (!pushOnNow() || !pushConfigured() || !joined()) return;
   try {
     const token = await pushTokenNow();
