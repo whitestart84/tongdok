@@ -1063,6 +1063,10 @@ const PRAYERS = [
   '예배사역팀의 사역을 위해 기도합니다.',
   '자신을 위해, 지체를 위해 기도합니다.',
 ]
+// 예배사역팀만: 예배준비 카드와 3번 기도(예배사역팀의 사역). 다른 사역은 숨긴다(2026-12-13 사용자 결정).
+// 기도 번호(시트에 1~4로 남는 값)는 그대로 두고, 보여 주는 항목만 고른다.
+function isWorshipTeam() { return (settings.group || '').replace(/\s/g, '') === '예배사역팀'; }
+function prayerIdx() { return isWorshipTeam() ? [0, 1, 2, 3] : [0, 1, 3]; }
 const WORD_MIN = 1;   // 1장이라도 다 읽으면 말씀묵상 완료
 const WORD_GOAL = 3;  // 하루 권장 장 수
 const WEEK = '일월화수목금토';
@@ -1083,7 +1087,7 @@ function praysOf(d) {
   const x = daily[d];
   if (!x) return [];
   if (Array.isArray(x.prays)) return x.prays;
-  return x.pray ? PRAYERS.map((_, i) => i) : [];
+  return x.pray ? prayerIdx() : [];
 }
 function setPrays(d, arr) {
   const x = daily[d] || (daily[d] = {});
@@ -1171,14 +1175,15 @@ function renderHome() {
   if (g) { const b = document.createElement('b'); b.textContent = g.replace(/^기타:\s*/, ''); $('graceLine').append(b, ' (바꾸기)'); }
   const act = actOf(d);
   if (act) { const a = document.createElement('span'); a.className = 'act'; a.textContent = `실천: ${act}`; $('graceLine').append(a); }
-  const p = prayedAt(d), pn = praysOf(d).length;
-  $('praySub').textContent = !p ? `${PRAYERS.length}가지 기도와 중보기도` : pn < PRAYERS.length ? `${PRAYERS.length}가지 중 ${pn}가지 기도했어요` : /^\d/.test(p) ? `${p}에 기도했어요` : '오늘 기도했어요';
+  const pIdx = prayerIdx(), p = prayedAt(d), pn = praysOf(d).filter((i) => pIdx.includes(i)).length;
+  $('praySub').textContent = !p ? `${pIdx.length}가지 기도와 중보기도` : pn < pIdx.length ? `${pIdx.length}가지 중 ${pn}가지 기도했어요` : /^\d/.test(p) ? `${p}에 기도했어요` : '오늘 기도했어요';
   $('prayCheck').textContent = p ? '✓' : '›';
   $('cardPray').classList.toggle('done', !!p);
   const pr = prepOf(d), pDone = pr.length === PREP.length;
   $('prepSub').textContent = pDone ? '오늘 예배준비 완료' : pr.length ? `${pr.length} / ${PREP.length} 했어요` : PREP.join(' · ');
   $('prepCheck').textContent = pDone ? '✓' : '›';
   $('cardPrep').classList.toggle('done', pDone);
+  $('cardPrep').hidden = !isWorshipTeam();
 }
 
 /* 기도 화면: 1~4 기도, 5. 중보기도(누르면 중보요청 목록), 기도했어요, 맨 아래 중보요청 올리기 */
@@ -1194,7 +1199,8 @@ async function loadPrayers() {
 function renderPray() {
   const box = $('prayList'); box.textContent = '';
   const today = todayStr(), done = praysOf(today);
-  PRAYERS.forEach((t, i) => {
+  prayerIdx().forEach((i) => {
+    const t = PRAYERS[i];
     const li = document.createElement('li'); li.className = 'pray-item' + (done.includes(i) ? ' on' : '');
     const pt = document.createElement('span'); pt.className = 'pt'; pt.textContent = t;
     const pc = document.createElement('span'); pc.className = 'pc'; pc.textContent = done.includes(i) ? '✓' : '';
@@ -1349,19 +1355,20 @@ function renderHistory() {
   box.append(tabs, nav, sum);
   if (histMode === 'week') {
     const tb = document.createElement('table'); tb.className = 'hist-table';
-    tb.innerHTML = '<tr><th>날짜</th><th>말씀</th><th>주신 마음</th><th>기도</th><th>준비</th></tr>';
+    const wt = isWorshipTeam();
+    tb.innerHTML = `<tr><th>날짜</th><th>말씀</th><th>주신 마음</th><th>기도</th>${wt ? '<th>준비</th>' : ''}</tr>`;
     for (const d of days) {
       const n = wordCount(d), p = prayedAt(d);
       const tr = document.createElement('tr'); if (d === today) tr.className = 'me';
       const td = (html) => { const c = document.createElement('td'); c.innerHTML = html; tr.appendChild(c); };
       td(dateLabel(d));
-      if (d > today) { td(''); td(''); td(''); td(''); tb.appendChild(tr); continue; }
+      if (d > today) { td(''); td(''); td(''); if (wt) td(''); tb.appendChild(tr); continue; }
       td(n >= WORD_MIN ? `<span class="ok">✓</span> ${n}장` : '·');
       const gc = document.createElement('td'); gc.className = 'small'; gc.textContent = graceOf(d).replace(/^기타:\s*/, '') || '·'; tr.appendChild(gc);
       if (actOf(d)) { const a = document.createElement('span'); a.className = 'act'; a.textContent = actOf(d); gc.appendChild(a); }
       td(p ? `<span class="ok">✓</span>` : '·');
       const pc = prepOf(d).length;
-      td(pc === PREP.length ? `<span class="ok">✓</span>` : pc ? `${pc}/${PREP.length}` : '·');
+      if (wt) td(pc === PREP.length ? `<span class="ok">✓</span>` : pc ? `${pc}/${PREP.length}` : '·');
       tb.appendChild(tr);
     }
     box.appendChild(tb);
@@ -1374,11 +1381,11 @@ function renderHistory() {
     for (const d of days) {
       const c = document.createElement('div'); c.className = 'day' + (d === today ? ' today' : '') + (d > today ? ' future' : '');
       const n = wordCount(d), p = prayedAt(d), g = graceOf(d).replace(/^기타:\s*/, '');
-      c.innerHTML = `<span class="dn">${Number(d.slice(8))}</span><span class="mk">${n >= WORD_MIN ? '📖' : ''}${p ? '🙏' : ''}${prepOf(d).length === PREP.length ? '🎵' : ''}</span>`;
+      c.innerHTML = `<span class="dn">${Number(d.slice(8))}</span><span class="mk">${n >= WORD_MIN ? '📖' : ''}${p ? '🙏' : ''}${isWorshipTeam() && prepOf(d).length === PREP.length ? '🎵' : ''}</span>`;
       if (g) { const gs = document.createElement('span'); gs.className = 'gr'; gs.textContent = g; c.appendChild(gs); }
       cal.appendChild(c);
     }
-    const cap = document.createElement('p'); cap.className = 'muted small'; cap.textContent = '📖 말씀묵상 · 🙏 기도 · 🎵 예배준비 · 글자는 그날 주신 마음';
+    const cap = document.createElement('p'); cap.className = 'muted small'; cap.textContent = isWorshipTeam() ? '📖 말씀묵상 · 🙏 기도 · 🎵 예배준비 · 글자는 그날 주신 마음' : '📖 말씀묵상 · 🙏 기도 · 글자는 그날 주신 마음';
     box.append(cal, cap);
   }
   // 팀원 기록: 제목 아래 내 사역팀·셀 버튼. 누르면 그 팀 표가 펼쳐진다(목록이 길어지지 않게).
@@ -1402,16 +1409,17 @@ function renderHistory() {
     tbox.appendChild(panel);
     if (!teamHistory) { panel.innerHTML = '<p class="muted small">불러오는 중…</p>'; continue; }
     const cap2 = document.createElement('p'); cap2.className = 'muted small';
-    cap2.textContent = '오늘 말씀묵상·기도·예배준비를 했는지예요.';
+    cap2.textContent = isWorshipTeam() ? '오늘 말씀묵상·기도·예배준비를 했는지예요.' : '오늘 말씀묵상·기도를 했는지예요.';
     const t2 = document.createElement('table'); t2.className = 'hist-table team-table';
-    t2.innerHTML = '<tr><th>이름</th><th>말씀</th><th>기도</th><th>준비</th></tr>';
+    const wt2 = isWorshipTeam();
+    t2.innerHTML = `<tr><th>이름</th><th>말씀</th><th>기도</th>${wt2 ? '<th>준비</th>' : ''}</tr>`;
     const mark = (x) => (x ? '<span class="ok">✓</span>' : '·');
     // 점수·순위처럼 보이지 않게 이름 순으로 보여 준다
     for (const m of [...teamHistory].sort((a, b) => a.name.localeCompare(b.name, 'ko'))) {
       const tr = document.createElement('tr'); if (m.me) tr.className = 'me';
       const nm = document.createElement('td'); nm.textContent = m.name;
       tr.appendChild(nm);
-      tr.insertAdjacentHTML('beforeend', `<td>${mark(m.today.w)}</td><td>${mark(m.today.p)}</td><td>${mark(m.today.r)}</td>`);
+      tr.insertAdjacentHTML('beforeend', `<td>${mark(m.today.w)}</td><td>${mark(m.today.p)}</td>${wt2 ? `<td>${mark(m.today.r)}</td>` : ''}`);
       t2.appendChild(tr);
     }
     panel.append(cap2, t2);
