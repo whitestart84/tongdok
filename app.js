@@ -193,8 +193,8 @@ function setBlock(idx) {
   $('rangeLabel').textContent = rangeText(chs);
   $('prevDay').disabled = blockStart <= 0;
   $('nextDay').disabled = blockStart + BLOCK >= chapterList.length;
-  $('prevDay').setAttribute('aria-label', '앞 말씀');
-  $('nextDay').setAttribute('aria-label', '다음 말씀');
+  $('prevDay').setAttribute('aria-label', '이전 장');
+  $('nextDay').setAttribute('aria-label', '다음 장');
   $('modeRow').hidden = isToday;
   renderChapters(chs);
 }
@@ -261,12 +261,11 @@ function renderChapters(chs) {
   reader.appendChild(done);
   // 맨 아래 이전·다음 버튼(다 읽고 위로 올라가지 않아도 넘어가게). 위쪽 ‹ › 버튼과 똑같이 움직인다.
   const nav = document.createElement('div'); nav.className = 'bottom-nav';
-  const unit = mode === 'chapter' ? '장' : `${BLOCK}장`;
   const pb = document.createElement('button'); pb.type = 'button'; pb.id = 'bottomPrev';
-  pb.textContent = mode === 'chapter' ? '‹ 이전 장' : `‹ 앞 ${unit}`;
+  pb.textContent = '‹ 이전 장';
   pb.disabled = $('prevDay').disabled; pb.onclick = () => $('prevDay').click();
   const nb = document.createElement('button'); nb.type = 'button'; nb.id = 'bottomNext';
-  nb.textContent = mode === 'chapter' ? '다음 장 ›' : `다음 ${unit} ›`;
+  nb.textContent = '다음 장 ›';
   nb.disabled = $('nextDay').disabled; nb.onclick = () => $('nextDay').click();
   nav.append(pb, nb);
   reader.appendChild(nav);
@@ -1506,8 +1505,13 @@ document.querySelectorAll('[data-home]').forEach((b) => { b.onclick = showHome; 
 $('goHome').onclick = () => { showHome(); maybeAskGrace(); };
 $('homeSettings').onclick = () => $('openSettings').click();
 
-$('prevDay').onclick =() => { stopIfOn(); showReader(); if (mode === 'chapter') stepChapter(-1); else setBlock(blockStart - BLOCK); };
-$('nextDay').onclick = () => { stopIfOn(); showReader(); if (mode === 'chapter') stepChapter(1); else setBlock(blockStart + BLOCK); };
+// 한 장씩 넘어간다. 오늘의 말씀(3장 묶음)에서는 묶음 바로 앞 장이나 바로 다음 장을 연다.
+function stepFromBlock(delta) {
+  const x = chapterList[delta > 0 ? blockStart + BLOCK : blockStart - 1];
+  if (x) openChapter(x.b, x.c);
+}
+$('prevDay').onclick = () => { stopIfOn(); showReader(); if (mode === 'chapter') stepChapter(-1); else stepFromBlock(-1); };
+$('nextDay').onclick = () => { stopIfOn(); showReader(); if (mode === 'chapter') stepChapter(1); else stepFromBlock(1); };
 $('openChart').onclick = () => { if ($('chart').hidden) showChart(); else showReader(); };
 $('closeChart').onclick = () => { showReader(); refresh(true); };
 $('backToday').onclick = () => { stopIfOn(); showReader(); goToday(); };
