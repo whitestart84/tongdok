@@ -1238,17 +1238,8 @@ function renderPray() {
     li.appendChild(list);
   }
   box.appendChild(li);
-  const all = done.length === PRAYERS.length;
-  $('prayDone').textContent = all ? '오늘 기도 완료 ✓' : '모두 기도했어요';
-  $('prayDone').classList.toggle('done', all);
-  $('prayDoneNote').textContent = all ? '잘못 눌렀으면 한 번 더 누르면 모두 취소돼요.' : '기도한 항목을 눌러 체크하거나, 이 버튼으로 한 번에 체크해요.';
   $('addPrayer').hidden = !joined();
 }
-$('prayDone').onclick = () => {
-  const d = todayStr();
-  setPrays(d, praysOf(d).length === PRAYERS.length ? [] : PRAYERS.map((_, i) => i));
-  renderPray(); scheduleDaily();
-};
 // 올리기와 고치기를 같은 창으로. 고칠 때는 올릴 곳을 숨기고 삭제 버튼을 보여 준다.
 let editingPrayer = null;
 function openPrayerDialog(x) {
