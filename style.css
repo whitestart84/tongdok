@@ -333,3 +333,6 @@ body.on-sub .top, body.on-sub .reader, body.on-sub .bar, body.on-sub #chart, bod
 /* 중보요청 고치기: 삭제 버튼, 내 요청의 작은 버튼 두 개 */
 .btns .danger { color: #c0392b; border-color: #e5b4ae; }
 .inter-item .row2 button + button { margin-left: -2px; }
+
+/* 기록을 되살렸을 때 홈 알림 */
+.home-note { margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--text); font-size: 15px; }

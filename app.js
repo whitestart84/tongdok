@@ -788,7 +788,16 @@ $('joinForm').onsubmit = async (e) => {
     lsSet(LS_SETTINGS, settings);
     $('joinDialog').close();
     updateWho();
+    const before = doneChapterSet().size, beforeDays = Object.keys(daily).length;
     await syncNow();
+    await loadHistory();
+    const got = doneChapterSet().size - before, gotDays = Object.keys(daily).length - beforeDays;
+    if (got > 0 || gotDays > 0) {
+      const parts = [];
+      if (got > 0) parts.push(`읽은 장 ${got}장`);
+      if (gotDays > 0) parts.push(`${gotDays}일 치 기록`);
+      showNote(`전에 쓰던 기록(${parts.join(', ')})을 불러왔어요.`);
+    }
     if (!$('chart').hidden) drawBoard();
   } catch {
     // 인터넷이 안 돼도 막히지 않게: 이 폰에 먼저 저장하고, 연결되면 시트로 보낸다
@@ -1076,6 +1085,11 @@ function showSub(id) {
   document.body.classList.add('on-sub');
   $(id).hidden = false;
   window.scrollTo(0, 0);
+}
+function showNote(t) {
+  const n = $('homeNote');
+  n.textContent = t; n.hidden = false;
+  clearTimeout(showNote.t); showNote.t = setTimeout(() => { n.hidden = true; }, 15000);
 }
 function showHome() {
   stopIfOn(); leaveHome();
