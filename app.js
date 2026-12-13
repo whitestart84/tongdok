@@ -189,7 +189,7 @@ function setBlock(idx) {
   blockStart = Math.max(0, Math.min(chapterList.length - 1, idx));
   const chs = chapterList.slice(blockStart, blockStart + BLOCK);
   const isToday = blockStart === todayStartIdx();
-  $('dayLabel').textContent = isToday ? `오늘의 말씀 · ${dateLabel(todayStr(), true)}` : '다른 말씀 보기';
+  $('dayLabel').textContent = isToday ? `오늘의 말씀 · ${dateLabel(todayStr())}` : '다른 말씀 보기';
   $('rangeLabel').textContent = rangeText(chs);
   $('prevDay').disabled = blockStart <= 0;
   $('nextDay').disabled = blockStart + BLOCK >= chapterList.length;
@@ -927,7 +927,7 @@ window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); inst
 window.addEventListener('appinstalled', () => {
   installEvent = null; updateInstallBar();
   if ($('installDialog').open) $('installDialog').close();
-  status('홈 화면에 추가됐어요. 다음부터는 성경통독 아이콘으로 열어 주세요.');
+  status('홈 화면에 추가됐어요. 다음부터는 하나님 앞에서 아이콘으로 열어 주세요.');
 });
 $('installBtn').onclick = () => openInstall();
 $('joinInstall').onclick = () => openInstall();   // 입장 창 위에 겹쳐 띄우고, 닫으면 입장 창으로 돌아온다
@@ -947,10 +947,14 @@ function openInstall(then) {
   } else if (IS_IOS) {
     const b = iosBrowserName();
     if (b === '사파리') {
-      html = `<li>화면 아래쪽 <b>공유 버튼</b> ${share} 을 누르세요.<br><span class="small muted">안 보이면 아래쪽 <b>⋯</b> 버튼을 먼저 누르세요. 화면을 살짝 위로 올리면 아래쪽 막대가 나타나요.</span></li>`
-        + '<li>메뉴를 아래로 내려서 <b>홈 화면에 추가</b>를 누르세요.</li>'
+      // 아이폰 사파리는 기종·설정마다 공유 버튼 자리가 달라서, 자리를 모두 알려 준다
+      const ipad = /iPad/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      html = `<li><b>공유 버튼</b> ${share} (네모에서 화살표가 위로 나온 모양)을 누르세요.<br><span class="small muted">`
+        + (ipad ? '아이패드는 <b>오른쪽 위</b> 주소창 옆에 있어요.'
+          : '• 화면 <b>아래 가운데</b>에 있거나<br>• <b>오른쪽 아래 ⋯</b> 를 누르면 나와요.<br>• 주소창이 위에 있으면 <b>오른쪽 위</b>에 있어요.<br>막대가 안 보이면 화면을 살짝 위로 올려 보세요.')
+        + '</span></li>'
+        + '<li>메뉴를 아래로 내려서 <b>홈 화면에 추가</b>를 누르세요.<br><span class="small muted">안 보이면 맨 아래 <b>더 보기</b>를 눌러 찾아보세요.</span></li>'
         + '<li>오른쪽 위 <b>추가</b>를 누르면 끝이에요.</li>';
-      arrow = true;
     } else {
       html = `<li>주소창 옆 <b>공유 버튼</b> ${share} 을 누르세요.</li><li><b>홈 화면에 추가</b>를 누르세요.</li><li><b>추가</b>를 누르면 끝이에요.</li>`
         + `<li class="small muted">잘 안 되면 사파리에서 이 주소를 열어 주세요.</li>`;
@@ -1004,11 +1008,11 @@ $('inappDialog').addEventListener('close', () => { const f = afterSheet; afterSh
 /* ---------- 홈: 하나님 앞에서 ---------- */
 // 기도 목록. 바꾸려면 여기만 고치면 된다. 맨 끝에 '중보기도'가 붙는다.
 const PRAYERS = [
-  '예배를 위해 기도합니다.',
-  '담임 목사님을 위해 기도합니다.',
-  '예배사역팀을 위해 기도합니다.',
-  '개인을 위해 기도합니다.',
-];
+  '오늘 말씀으로 주신 마음을 위해 기도합니다.',
+  '교회와 목사님을 위해 기도합니다.',
+  '예배사역팀의 사역을 위해 기도합니다.',
+  '자신을 위해, 지체를 위해 기도합니다.',
+]
 const WORD_MIN = 1;   // 1장이라도 다 읽으면 말씀묵상 완료
 const WORD_GOAL = 3;  // 하루 권장 장 수
 const WEEK = '일월화수목금토';
