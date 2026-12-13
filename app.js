@@ -1041,7 +1041,7 @@ function scheduleDaily() {
 async function sendDaily() {
   const d = todayStr();
   try {
-    await callSync(Object.assign(ident(), { action: 'daily', date: d, word: wordCount(d), pray: prayedAt(d), grace: graceOf(d) }));
+    await callSync(Object.assign(ident(), { action: 'daily', date: d, word: wordCount(d), pray: prayedAt(d), grace: graceOf(d), prep: prepOf(d).join(',') }));
   } catch { /* 다음에 다시 보낸다 */ }
 }
 let teamHistory = null, prayers = null, interOpen = false, teamOpen = '';
@@ -1057,6 +1057,7 @@ async function loadHistory() {
       if (m.w > (x.w || 0)) { x.w = m.w; changed = true; }
       if (m.p && !x.pray) { x.pray = '기록'; changed = true; }
       if (m.g && !x.grace) { x.grace = m.g; x.graceAsked = 1; changed = true; }
+      if (m.r && !(x.prep && x.prep.length)) { x.prep = PREP.filter((t) => m.r.split(',').includes(t)); changed = true; }
     }
     if (changed) lsSet(LS_DAILY, daily);
     teamHistory = r.team || [];
@@ -1068,7 +1069,7 @@ function nowHM() { const t = new Date(); return `${String(t.getHours()).padStart
 
 function leaveHome() {
   document.body.classList.remove('on-home', 'on-sub');
-  $('home').hidden = true; $('prayView').hidden = true; $('history').hidden = true;
+  $('home').hidden = true; $('prayView').hidden = true; $('prepView').hidden = true; $('history').hidden = true;
 }
 function showSub(id) {
   stopIfOn(); leaveHome();
@@ -1100,6 +1101,10 @@ function renderHome() {
   $('praySub').textContent = !p ? `${PRAYERS.length + 1}가지 기도` : /^\d/.test(p) ? `${p}에 기도했어요` : '오늘 기도했어요';
   $('prayCheck').textContent = p ? '✓' : '›';
   $('cardPray').classList.toggle('done', !!p);
+  const pr = prepOf(d), pDone = pr.length === PREP.length;
+  $('prepSub').textContent = pDone ? '오늘 예배준비 완료' : pr.length ? `${pr.length} / ${PREP.length} 했어요` : PREP.join(' · ');
+  $('prepCheck').textContent = pDone ? '✓' : '›';
+  $('cardPrep').classList.toggle('done', pDone);
 }
 
 /* 기도 화면: 1~4 기도, 5. 중보기도(누르면 중보요청 목록), 기도했어요, 맨 아래 중보요청 올리기 */
@@ -1234,16 +1239,18 @@ function renderHistory() {
   box.append(tabs, nav, sum);
   if (histMode === 'week') {
     const tb = document.createElement('table'); tb.className = 'hist-table';
-    tb.innerHTML = '<tr><th>날짜</th><th>말씀묵상</th><th>주신 마음</th><th>기도</th></tr>';
+    tb.innerHTML = '<tr><th>날짜</th><th>말씀</th><th>주신 마음</th><th>기도</th><th>준비</th></tr>';
     for (const d of days) {
       const n = wordCount(d), p = prayedAt(d);
       const tr = document.createElement('tr'); if (d === today) tr.className = 'me';
       const td = (html) => { const c = document.createElement('td'); c.innerHTML = html; tr.appendChild(c); };
       td(dateLabel(d));
-      if (d > today) { td(''); td(''); td(''); tb.appendChild(tr); continue; }
+      if (d > today) { td(''); td(''); td(''); td(''); tb.appendChild(tr); continue; }
       td(n >= WORD_MIN ? `<span class="ok">✓</span> ${n}장` : '·');
       const gc = document.createElement('td'); gc.className = 'small'; gc.textContent = graceOf(d).replace(/^기타:\s*/, '') || '·'; tr.appendChild(gc);
       td(p ? `<span class="ok">✓</span>` : '·');
+      const pc = prepOf(d).length;
+      td(pc === PREP.length ? `<span class="ok">✓</span>` : pc ? `${pc}/${PREP.length}` : '·');
       tb.appendChild(tr);
     }
     box.appendChild(tb);
@@ -1256,11 +1263,11 @@ function renderHistory() {
     for (const d of days) {
       const c = document.createElement('div'); c.className = 'day' + (d === today ? ' today' : '') + (d > today ? ' future' : '');
       const n = wordCount(d), p = prayedAt(d), g = graceOf(d).replace(/^기타:\s*/, '');
-      c.innerHTML = `<span class="dn">${Number(d.slice(8))}</span><span class="mk">${n >= WORD_MIN ? '📖' : ''}${p ? '🙏' : ''}</span>`;
+      c.innerHTML = `<span class="dn">${Number(d.slice(8))}</span><span class="mk">${n >= WORD_MIN ? '📖' : ''}${p ? '🙏' : ''}${prepOf(d).length === PREP.length ? '🎵' : ''}</span>`;
       if (g) { const gs = document.createElement('span'); gs.className = 'gr'; gs.textContent = g; c.appendChild(gs); }
       cal.appendChild(c);
     }
-    const cap = document.createElement('p'); cap.className = 'muted small'; cap.textContent = '📖 말씀묵상 · 🙏 기도 · 글자는 그날 주신 마음';
+    const cap = document.createElement('p'); cap.className = 'muted small'; cap.textContent = '📖 말씀묵상 · 🙏 기도 · 🎵 예배준비 · 글자는 그날 주신 마음';
     box.append(cal, cap);
   }
   // 팀원 기록: 제목 아래 내 사역팀·셀 버튼. 누르면 그 팀 표가 펼쳐진다(목록이 길어지지 않게).
@@ -1284,15 +1291,15 @@ function renderHistory() {
     tbox.appendChild(panel);
     if (!teamHistory) { panel.innerHTML = '<p class="muted small">불러오는 중…</p>'; continue; }
     const cap2 = document.createElement('p'); cap2.className = 'muted small';
-    cap2.textContent = '오늘 말씀묵상·기도를 했는지와, 최근 7일 동안 한 날 수(말씀·기도)예요.';
+    cap2.textContent = '오늘 말씀묵상·기도·예배준비를 했는지와, 최근 7일 동안 한 날 수(말씀·기도)예요.';
     const t2 = document.createElement('table'); t2.className = 'hist-table team-table';
-    t2.innerHTML = '<tr><th>이름</th><th>말씀</th><th>기도</th><th>7일</th></tr>';
+    t2.innerHTML = '<tr><th>이름</th><th>말씀</th><th>기도</th><th>준비</th><th>7일</th></tr>';
     const mark = (x) => (x ? '<span class="ok">✓</span>' : '·');
     for (const m of teamHistory) {
       const tr = document.createElement('tr'); if (m.me) tr.className = 'me';
       const nm = document.createElement('td'); nm.textContent = m.name;
       tr.appendChild(nm);
-      tr.insertAdjacentHTML('beforeend', `<td>${mark(m.today.w)}</td><td>${mark(m.today.p)}</td><td class="small">${m.week.w}·${m.week.p}</td>`);
+      tr.insertAdjacentHTML('beforeend', `<td>${mark(m.today.w)}</td><td>${mark(m.today.p)}</td><td>${mark(m.today.r)}</td><td class="small">${m.week.w}·${m.week.p}</td>`);
       t2.appendChild(tr);
     }
     panel.append(cap2, t2);
@@ -1301,6 +1308,31 @@ function renderHistory() {
 /* 주신 마음: 그날 1장이라도 다 읽고 홈으로 오면 하루 한 번 묻는다. 하나를 고르고, 없으면 기타에 적는다. */
 const GRACES = ['감사', '은혜', '소망', '회개', '결단', '평안', '위로', '기쁨', '사랑', '믿음',
   '순종', '경외', '찬양', '용서', '겸손', '인내', '담대함', '깨달음', '기타'];
+/* 예배준비: 예배곡 확인·묵상·숙지 세 가지를 체크만 한다(2026-12-13) */
+const PREP = ['예배곡 확인', '묵상', '숙지'];
+function prepOf(d) { return (daily[d] && daily[d].prep) || []; }
+function renderPrep() {
+  const box = $('prepList'); box.textContent = '';
+  const d = todayStr(), on = prepOf(d);
+  for (const t of PREP) {
+    const b = document.createElement('button'); b.type = 'button';
+    const done = on.includes(t);
+    b.className = 'prep-item' + (done ? ' on' : '');
+    b.innerHTML = '<span class="box"></span><span></span>';
+    b.firstChild.textContent = done ? '✓' : '';
+    b.lastChild.textContent = t;
+    b.onclick = () => {
+      daily[d] = daily[d] || {};
+      const cur = prepOf(d).filter((x) => x !== t);
+      if (!done) cur.push(t);
+      daily[d].prep = PREP.filter((x) => cur.includes(x));
+      lsSet(LS_DAILY, daily);
+      renderPrep(); scheduleDaily();
+    };
+    box.appendChild(b);
+  }
+}
+$('cardPrep').onclick = () => { showSub('prepView'); renderPrep(); };
 function graceOf(d) { return (daily[d] && daily[d].grace) || ''; }
 let gracePick = '';
 function openGrace() {

@@ -317,3 +317,10 @@ body.on-sub .top, body.on-sub .reader, body.on-sub .bar, body.on-sub #chart, bod
 .wordmark .w1 { display: block; font-size: 30px; color: var(--accent); }
 .wordmark .w2 { display: block; font-size: 24px; color: var(--accent2); margin-top: 4px; }
 .home-head h1 { font-size: 26px; color: var(--text); margin-top: 14px; }
+
+/* 예배준비 체크 */
+.prep-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.prep-item { display: flex; align-items: center; gap: 14px; width: 100%; padding: 18px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 20px; text-align: left; }
+.prep-item .box { width: 30px; height: 30px; border-radius: 8px; border: 2px solid var(--line); display: grid; place-items: center; font-weight: 700; color: #fff; flex: none; }
+.prep-item.on { border-color: var(--accent); background: var(--read-bg); }
+.prep-item.on .box { background: var(--accent); border-color: var(--accent); }
