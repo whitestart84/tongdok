@@ -178,7 +178,11 @@ const BLOCK = 3;
 let blockStart = 0;
 function todayStartIdx() {
   const t = todayStr();
-  if (settings.today && settings.today.date === t && chapterList[settings.today.idx]) return settings.today.idx;
+  // 오늘 정한 묶음이 있으면 그대로(읽는 도중에 바뀌지 않게). 다만 그 묶음을 다 읽었으면 읽은 곳 다음으로 새로 정한다.
+  if (settings.today && settings.today.date === t && chapterList[settings.today.idx]) {
+    const block = chapterList.slice(settings.today.idx, settings.today.idx + BLOCK);
+    if (!block.every((x) => chapterState(x.b, x.c) === 2)) return settings.today.idx;
+  }
   let idx = chapterList.findIndex((x) => chapterState(x.b, x.c) !== 2);
   if (idx < 0) idx = 0;   // 다 읽었으면 창세기부터 다시
   settings.today = { date: t, idx }; lsSet(LS_SETTINGS, settings);
