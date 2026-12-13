@@ -327,3 +327,5 @@ body.on-sub .top, body.on-sub .reader, body.on-sub .bar, body.on-sub #chart, bod
 
 /* 아이폰: 주소창 왼쪽 ≡ 를 가리키는 화살표 */
 .install-arrow { left: 30% !important; }
+
+.home-head .wordmark { margin-bottom: 0; }

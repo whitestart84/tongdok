@@ -927,7 +927,7 @@ window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); inst
 window.addEventListener('appinstalled', () => {
   installEvent = null; updateInstallBar();
   if ($('installDialog').open) $('installDialog').close();
-  status('홈 화면에 추가됐어요. 다음부터는 하나님 앞에서 아이콘으로 열어 주세요.');
+  status('홈 화면에 추가됐어요. 다음부터는 동산 워십퍼 아이콘으로 열어 주세요.');
 });
 $('installBtn').onclick = () => openInstall();
 $('joinInstall').onclick = () => openInstall();   // 입장 창 위에 겹쳐 띄우고, 닫으면 입장 창으로 돌아온다
