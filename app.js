@@ -1138,6 +1138,9 @@ function renderPray() {
       const t = document.createElement('div'); t.className = 't'; t.textContent = x.text;
       row.appendChild(t);
       if (x.mine) {
+        const ed = document.createElement('button'); ed.type = 'button'; ed.textContent = '수정';
+        ed.onclick = () => openPrayerDialog(x);
+        row.appendChild(ed);
         const b = document.createElement('button'); b.type = 'button';
         b.textContent = x.done ? '완료 취소' : '완료';
         b.onclick = async () => {
@@ -1166,8 +1169,30 @@ $('prayDone').onclick = () => {
   lsSet(LS_DAILY, daily);
   renderPray(); scheduleDaily();
 };
+// 올리기와 고치기를 같은 창으로. 고칠 때는 올릴 곳을 숨기고 삭제 버튼을 보여 준다.
+let editingPrayer = null;
+function openPrayerDialog(x) {
+  editingPrayer = x || null;
+  $('prayerTitle').textContent = x ? '중보요청 고치기' : '중보요청 올리기';
+  $('prayerSubmit').textContent = x ? '저장' : '올리기';
+  $('prayerToRow').hidden = !!x;
+  $('prayerDelete').hidden = !x;
+  $('prayerText').value = x ? x.text : '';
+  $('prayerCount').textContent = $('prayerText').value.length;
+  $('prayerMsg').textContent = '';
+  if (x) $('prayerDialog').showModal();
+}
+$('prayerDelete').onclick = async () => {
+  if (!editingPrayer || !confirm('이 중보요청을 지울까요? 다른 사람 목록에서도 사라져요.')) return;
+  $('prayerMsg').textContent = '지우는 중…';
+  try {
+    const r = await prayerCall({ action: 'prayerDelete', id: editingPrayer.id });
+    if (!r.ok) { $('prayerMsg').textContent = '지우지 못했어요. 다시 해 주세요.'; return; }
+    $('prayerDialog').close();
+  } catch { $('prayerMsg').textContent = '인터넷 연결을 확인해 주세요.'; }
+};
 $('addPrayer').onclick = () => {
-  $('prayerText').value = ''; $('prayerCount').textContent = '0'; $('prayerMsg').textContent = '';
+  openPrayerDialog(null);
   $('toGroupName').textContent = settings.group || '사역팀(사역을 먼저 골라 주세요)';
   $('toGroup').disabled = !settings.group;
   $('toGroup').checked = !!settings.group;
@@ -1180,6 +1205,16 @@ $('prayerCancel').onclick = () => $('prayerDialog').close();
 $('prayerForm').onsubmit = async (e) => {
   e.preventDefault();
   const text = $('prayerText').value.trim();
+  if (editingPrayer) {
+    if (!text) return;
+    $('prayerMsg').textContent = '저장하는 중…';
+    try {
+      const r = await prayerCall({ action: 'prayerEdit', id: editingPrayer.id, text });
+      if (!r.ok) { $('prayerMsg').textContent = '저장하지 못했어요. 다시 해 주세요.'; return; }
+      $('prayerDialog').close();
+    } catch { $('prayerMsg').textContent = '인터넷 연결을 확인해 주세요.'; }
+    return;
+  }
   const to = $('toCell').checked ? 'cell' : $('toGroup').checked ? 'group' : '';
   if (!to) { $('prayerMsg').textContent = '올릴 곳을 골라 주세요. 사역이 없으면 설정 › 이름·사역 바꾸기에서 먼저 골라 주세요.'; return; }
   if (!text) return;

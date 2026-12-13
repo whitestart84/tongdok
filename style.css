@@ -329,3 +329,7 @@ body.on-sub .top, body.on-sub .reader, body.on-sub .bar, body.on-sub #chart, bod
 .install-arrow { left: 30% !important; }
 
 .home-head .wordmark { margin-bottom: 0; }
+
+/* 중보요청 고치기: 삭제 버튼, 내 요청의 작은 버튼 두 개 */
+.btns .danger { color: #c0392b; border-color: #e5b4ae; }
+.inter-item .row2 button + button { margin-left: -2px; }

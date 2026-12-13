@@ -11,7 +11,7 @@
 <link rel="icon" type="image/png" href="icons/favicon.png?v=2">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
 <link rel="manifest" href="manifest.webmanifest?v=5">
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
 <section id="home" class="home" hidden>
@@ -69,8 +69,8 @@
 
 <dialog id="prayerDialog">
   <form id="prayerForm" class="settings">
-    <h2>중보요청 올리기</h2>
-    <div class="to-row">
+    <h2 id="prayerTitle">중보요청 올리기</h2>
+    <div class="to-row" id="prayerToRow">
       <span>올릴 곳</span>
       <label><input type="radio" name="prayTo" value="group" id="toGroup"> <span id="toGroupName">사역팀</span></label>
       <label class="off"><input type="radio" name="prayTo" value="cell" id="toCell" disabled> 셀 <small>(1월부터)</small></label>
@@ -79,8 +79,9 @@
     <p class="muted small"><span id="prayerCount">0</span> / 200자 · 고른 곳의 사람들이 내 이름과 기도제목을 볼 수 있어요. 다른 사람의 사정은 적지 말아 주세요. 기도가 응답되면 '완료'를 눌러 주세요.</p>
     <p id="prayerMsg" class="small join-msg"></p>
     <div class="btns">
+      <button type="button" id="prayerDelete" class="danger" hidden>삭제</button>
       <button type="button" id="prayerCancel">취소</button>
-      <button type="submit" class="primary">올리기</button>
+      <button type="submit" class="primary" id="prayerSubmit">올리기</button>
     </div>
   </form>
 </dialog>
@@ -239,6 +240,6 @@
   </form>
 </dialog>
 
-<script src="app.js?v=22"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>
