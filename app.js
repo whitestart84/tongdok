@@ -812,6 +812,8 @@ $('joinForm').onsubmit = async (e) => {
   if (!name) { $('joinMsg').textContent = '이름을 넣어 주세요.'; return; }
   if (phone.length !== 4) { $('joinMsg').textContent = '휴대폰 번호 뒷자리 4개를 숫자로 넣어 주세요.'; return; }
   if (pin.length !== 4) { $('joinMsg').textContent = '비밀번호 4자리를 숫자로 넣어 주세요.'; $('joinPin').focus(); return; }
+  // 입장을 누른 바로 그 순간에 알림 허용을 묻는다(휴대폰은 버튼을 누를 때만 물을 수 있다). 등록은 입장이 끝난 뒤에.
+  const permAsk = askPushPermission();
   $('joinMsg').textContent = '확인하는 중…';
   try {
     const res = await callSync({ action: 'board', name, phone, group, code, pin });
@@ -835,6 +837,7 @@ $('joinForm').onsubmit = async (e) => {
       if (gotDays > 0) parts.push(`${gotDays}일 치 기록`);
       showNote(`전에 쓰던 기록(${parts.join(', ')})을 불러왔어요.`);
     }
+    permAsk.then((perm) => { if (perm === 'granted' && !pushOnNow()) pushRegister().then(renderPushUi); });
     if (!$('chart').hidden) drawBoard();
   } catch {
     // 인터넷이 안 돼도 막히지 않게: 이 폰에 먼저 저장하고, 연결되면 시트로 보낸다
@@ -1576,16 +1579,40 @@ async function pushEnable() {
   if (IS_IOS && !standalone()) { alert('아이폰은 홈 화면에 추가한 DONGSAN WORSHIPER 앱에서 알림을 켤 수 있어요.\n먼저 홈 화면에 추가하고, 그 아이콘으로 열어 주세요.'); return; }
   if (!pushSupported()) { alert('이 브라우저는 알림을 받을 수 없어요. 아이폰은 iOS 16.4 이상이 필요해요.'); return; }
   if (!joined()) { openJoin('알림을 받으려면 먼저 입장해 주세요.'); return; }
+  if (inAppBrowser()) { alert('카톡 같은 앱 안에서는 알림을 받을 수 없어요. 크롬이나 사파리로 열어 주세요.'); return; }
   const perm = await Notification.requestPermission();
-  if (perm !== 'granted') { alert('알림이 허용되지 않았어요. 휴대폰 설정에서 이 앱의 알림을 허용해 주세요.'); return; }
+  if (perm !== 'granted') { alert(pushBlockedHelp(perm)); renderPushUi(); return; }
+  if (await pushRegister()) {
+    renderPushUi();
+    alert('알림을 허용했어요. 그날 말씀묵상이나 기도를 아직 안 했으면 저녁 9시에 "동산" 알림이 와요.');
+  } else alert('알림을 켜지 못했어요. 잠시 뒤에 다시 해 주세요.');
+}
+// 이 기기 토큰을 받아 시트에 등록한다(묻지 않고 조용히)
+async function pushRegister() {
   try {
     const token = await pushTokenNow();
     const r = await callSync(Object.assign(ident(), { action: 'pushOn', token }));
-    if (!r.ok) throw new Error(r.error);
+    if (!r.ok) return false;
     settings.pushToken = token; lsSet(LS_SETTINGS, settings);
-    renderPushUi();
-    alert('알림을 허용했어요. 그날 말씀묵상이나 기도를 아직 안 했으면 저녁 9시에 "동산" 알림이 와요.');
-  } catch (e) { alert('알림을 켜지 못했어요. 잠시 뒤에 다시 해 주세요.'); }
+    return true;
+  } catch { return false; }
+}
+// 묻을 수 있는 상황이면 허용 창을 띄운다. 결과(granted/denied/default)를 돌려준다.
+function askPushPermission() {
+  try {
+    if (!pushConfigured() || !pushSupported() || inAppBrowser() || (IS_IOS && !standalone())) return Promise.resolve('');
+    if (Notification.permission !== 'default') return Promise.resolve(Notification.permission);
+    return Notification.requestPermission();
+  } catch { return Promise.resolve(''); }
+}
+// 이미 막혀 있으면 앱이 다시 물을 수 없다. 기기별로 푸는 법을 알려 준다.
+function pushBlockedHelp(perm) {
+  if (perm === 'default') return '알림 허용 창이 닫혔어요. 다시 눌러서 "허용"을 골라 주세요.\n(주소창 오른쪽에 종 모양이 보이면 그걸 눌러도 돼요)';
+  if (IS_ANDROID) return standalone()
+    ? '이 앱의 알림이 막혀 있어요. 이렇게 풀어 주세요.\n\n휴대폰 설정 › 애플리케이션(앱) › DONGSAN WORSHIPER › 알림 › 허용\n\n(바탕화면 아이콘을 길게 눌러 "앱 정보"로 가도 돼요)'
+    : '크롬에서 이 사이트의 알림이 막혀 있어요. 이렇게 풀어 주세요.\n\n주소창 왼쪽 아이콘(자물쇠나 설정 모양) › 권한(사이트 설정) › 알림 › 허용\n\n그다음 이 화면을 새로고침하고 다시 눌러 주세요.';
+  if (IS_IOS) return '이 앱의 알림이 막혀 있어요. 이렇게 풀어 주세요.\n\n아이폰 설정 › 알림 › DONGSAN WORSHIPER › 알림 허용';
+  return '이 브라우저에서 알림이 막혀 있어요. 주소창 왼쪽 자물쇠 › 사이트 설정 › 알림 › 허용으로 바꿔 주세요.';
 }
 function renderPushUi() {
   const on = pushOnNow(), show = pushConfigured() && SYNC_URL;
