@@ -259,6 +259,17 @@ function renderChapters(chs) {
   const done = document.createElement('div');
   done.className = 'done-msg'; done.id = 'doneMsg';
   reader.appendChild(done);
+  // 맨 아래 이전·다음 버튼(다 읽고 위로 올라가지 않아도 넘어가게). 위쪽 ‹ › 버튼과 똑같이 움직인다.
+  const nav = document.createElement('div'); nav.className = 'bottom-nav';
+  const unit = mode === 'chapter' ? '장' : `${BLOCK}장`;
+  const pb = document.createElement('button'); pb.type = 'button'; pb.id = 'bottomPrev';
+  pb.textContent = mode === 'chapter' ? '‹ 이전 장' : `‹ 앞 ${unit}`;
+  pb.disabled = $('prevDay').disabled; pb.onclick = () => $('prevDay').click();
+  const nb = document.createElement('button'); nb.type = 'button'; nb.id = 'bottomNext';
+  nb.textContent = mode === 'chapter' ? '다음 장 ›' : `다음 ${unit} ›`;
+  nb.disabled = $('nextDay').disabled; nb.onclick = () => $('nextDay').click();
+  nav.append(pb, nb);
+  reader.appendChild(nav);
   pos = nextUnread(0);
   resetStream();
   refresh(true);
@@ -320,6 +331,7 @@ function refresh(scroll) {
   $('progressText').textContent = `${got} / ${total}절 읽음`;
   $('doneMsg').textContent = !(total && got === total) ? ''
     : mode === 'day' ? '오늘 읽기를 마쳤어요. 수고하셨어요!' : '이 장을 다 읽었어요.';
+  if ($('bottomNext')) $('bottomNext').classList.toggle('primary', !!(total && got === total));
   if (scroll && items[pos]) items[pos].el.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 function showPartial(it, r) {

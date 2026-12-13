@@ -348,3 +348,9 @@ body.on-sub .top, body.on-sub .reader, body.on-sub .bar, body.on-sub #chart, bod
 .pray-list li.pray-item .pc { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--accent); display: grid; place-items: center; color: #fff; font-size: 17px; font-weight: 700; }
 .pray-list li.pray-item.on .pc { background: var(--accent); }
 .pray-list li.pray-item.on .pt { color: var(--muted); }
+
+/* 본문 맨 아래 이전·다음 */
+.bottom-nav { display: flex; gap: 10px; margin: 0 0 2.5em; }
+.bottom-nav button { flex: 1; font: inherit; font-size: 17px; padding: 12px 8px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: var(--text); }
+.bottom-nav button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+.bottom-nav button:disabled { opacity: .35; }
