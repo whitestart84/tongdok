@@ -853,6 +853,7 @@ function updateWho() {
   $('whoAmI').textContent = joined() ? [settings.group, settings.name].filter(Boolean).join(' · ') : '함께 읽기: 아직 입장하지 않았어요';
   $('changeJoin').textContent = joined() ? '이름·사역 바꾸기' : '함께 읽기 입장';
   $('changeJoin').parentElement.hidden = !SYNC_URL;
+  if (typeof renderPushUi === 'function' && $('pushRow')) renderPushUi();
   if (!$('home').hidden) renderHome();
 }
 
@@ -1533,3 +1534,91 @@ applyFont();
 if (settings.translation !== NKRV) settings.translation = KRV;
 $('translation').value = settings.translation;
 chooseTranslation(settings.translation);
+
+
+/* ---------- 저녁 8시 알림 "동산" ----------
+ * '알림 받기'를 누르면 이 기기의 알림 토큰을 시트 '알림' 탭에 보낸다.
+ * 매일 20시에 시트 스크립트가 오늘 말씀묵상이나 기도를 안 한 사람에게 보낸다.
+ * 아이폰은 홈 화면에 추가한 앱(iOS 16.4 이상)에서만 받을 수 있다.
+ */
+const FB_VER = '10.12.2';
+let fbReady = null;
+function pushConfigured() { return !!(self.FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey && self.FIREBASE_VAPID); }
+function pushSupported() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+function pushOnNow() { return !!settings.pushToken && pushSupported() && Notification.permission === 'granted'; }
+function loadScript(src) {
+  return new Promise((ok, no) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = no; document.head.appendChild(el); });
+}
+function fbMessaging() {
+  if (!fbReady) fbReady = (async () => {
+    await loadScript(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-app-compat.js`);
+    await loadScript(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-messaging-compat.js`);
+    if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+    const reg = await navigator.serviceWorker.register('firebase-messaging-sw.js');
+    await navigator.serviceWorker.ready;
+    const m = firebase.messaging();
+    // 앱을 보고 있을 때 온 알림도 띄운다
+    m.onMessage((pl) => {
+      const n = pl.notification || {};
+      reg.showNotification(n.title || '동산', { body: n.body || '', icon: 'icons/icon-192.png?v=2' });
+    });
+    return { m, reg };
+  })().catch((e) => { fbReady = null; throw e; });
+  return fbReady;
+}
+async function pushTokenNow() {
+  const { m, reg } = await fbMessaging();
+  return m.getToken({ vapidKey: FIREBASE_VAPID, serviceWorkerRegistration: reg });
+}
+async function pushEnable() {
+  if (!pushConfigured()) { alert('알림 준비가 아직 안 됐어요. 조금만 기다려 주세요.'); return; }
+  if (IS_IOS && !standalone()) { alert('아이폰은 홈 화면에 추가한 DONGSAN WORSHIPER 앱에서 알림을 켤 수 있어요.\n먼저 홈 화면에 추가하고, 그 아이콘으로 열어 주세요.'); return; }
+  if (!pushSupported()) { alert('이 브라우저는 알림을 받을 수 없어요. 아이폰은 iOS 16.4 이상이 필요해요.'); return; }
+  if (!joined()) { openJoin('알림을 받으려면 먼저 입장해 주세요.'); return; }
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') { alert('알림이 허용되지 않았어요. 휴대폰 설정에서 이 앱의 알림을 허용해 주세요.'); return; }
+  try {
+    const token = await pushTokenNow();
+    const r = await callSync(Object.assign(ident(), { action: 'pushOn', token }));
+    if (!r.ok) throw new Error(r.error);
+    settings.pushToken = token; lsSet(LS_SETTINGS, settings);
+    renderPushUi();
+    alert('저녁 8시 알림을 켰어요. 그날 말씀묵상이나 기도를 아직 안 했으면 "동산" 알림이 와요.');
+  } catch (e) { alert('알림을 켜지 못했어요. 잠시 뒤에 다시 해 주세요.'); }
+}
+async function pushDisable() {
+  const token = settings.pushToken;
+  settings.pushToken = ''; lsSet(LS_SETTINGS, settings);
+  renderPushUi();
+  try { await callSync(Object.assign(ident(), { action: 'pushOff', token })); } catch { }
+  try { const { m } = await fbMessaging(); await m.deleteToken(); } catch { }
+}
+function renderPushUi() {
+  const on = pushOnNow(), show = pushConfigured() && SYNC_URL;
+  $('pushHome').hidden = !show || on || !joined();
+  $('pushRow').hidden = !show;
+  $('pushState').textContent = on ? '🔔 저녁 8시 알림 켜짐' : '🔕 저녁 8시 알림 꺼짐';
+  $('pushToggle').textContent = on ? '알림 끄기' : '알림 켜기';
+  $('pushTestBtn').hidden = !on;
+}
+$('pushHome').onclick = pushEnable;
+$('pushToggle').onclick = () => { if (pushOnNow()) pushDisable(); else pushEnable(); };
+$('pushTestBtn').onclick = async () => {
+  try {
+    const r = await callSync(Object.assign(ident(), { action: 'pushTest' }));
+    alert(r.ok ? '시험 알림을 보냈어요. 잠시 뒤에 와요.' : '시험 알림을 보내지 못했어요.');
+  } catch { alert('인터넷 연결을 확인해 주세요.'); }
+};
+// 켜 둔 기기는 열 때마다 토큰이 바뀌었는지 확인해서 시트에 다시 알린다
+(async () => {
+  renderPushUi();
+  if (!pushOnNow() || !pushConfigured() || !joined()) return;
+  try {
+    const token = await pushTokenNow();
+    if (token && token !== settings.pushToken) {
+      await callSync(Object.assign(ident(), { action: 'pushOff', token: settings.pushToken }));
+      await callSync(Object.assign(ident(), { action: 'pushOn', token }));
+      settings.pushToken = token; lsSet(LS_SETTINGS, settings);
+    }
+  } catch { }
+})();

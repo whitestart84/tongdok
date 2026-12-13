@@ -11,7 +11,7 @@
 <link rel="icon" type="image/png" href="icons/favicon.png?v=2">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
 <link rel="manifest" href="manifest.webmanifest?v=5">
-<link rel="stylesheet" href="style.css?v=25">
+<link rel="stylesheet" href="style.css?v=26">
 </head>
 <body>
 <section id="home" class="home" hidden>
@@ -38,6 +38,7 @@
     <span class="card-check" id="prepCheck"></span>
   </button>
   <button id="openHistory" class="history-btn" type="button">나의 기록 보기</button>
+  <button id="pushHome" class="push-home" type="button" hidden>🔔 저녁 8시 알림 받기</button>
 </section>
 
 <section id="prepView" class="subpage" hidden>
@@ -214,6 +215,7 @@
   <form method="dialog" class="settings">
     <h2>설정</h2>
     <div class="btns"><span id="whoAmI" class="small"></span><button type="button" id="changeJoin">셀·이름 바꾸기</button></div>
+    <div class="btns" id="pushRow" hidden><span id="pushState" class="small"></span><button type="button" id="pushToggle">알림 켜기</button><button type="button" id="pushTestBtn" hidden>시험 알림</button></div>
     <div class="btns" id="installRow"><button type="button" id="installFromSettings">📲 홈 화면에 추가하기</button></div>
     <label hidden>통독 시작일 <input id="startDate" type="date"></label>
     <p class="muted small">오늘의 말씀은 아직 안 읽은 다음 장부터 3장씩이에요(권장). 다 못 읽으면 다음 날 그 장부터 이어서 읽어요.</p>
@@ -243,6 +245,7 @@
   </form>
 </dialog>
 
-<script src="app.js?v=31"></script>
+<script src="firebase-config.js?v=1"></script>
+<script src="app.js?v=32"></script>
 </body>
 </html>

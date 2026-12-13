@@ -354,3 +354,6 @@ body.on-sub .top, body.on-sub .reader, body.on-sub .bar, body.on-sub #chart, bod
 .bottom-nav button { flex: 1; font: inherit; font-size: 17px; padding: 12px 8px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: var(--text); }
 .bottom-nav button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
 .bottom-nav button:disabled { opacity: .35; }
+
+/* 저녁 8시 알림 받기 */
+.push-home { display: block; width: 100%; margin: 10px 0 0; padding: 10px; border: none; background: none; color: var(--accent); font: inherit; font-size: 15px; }
