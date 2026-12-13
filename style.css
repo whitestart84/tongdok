@@ -324,3 +324,6 @@ body.on-sub .top, body.on-sub .reader, body.on-sub .bar, body.on-sub #chart, bod
 .prep-item .box { width: 30px; height: 30px; border-radius: 8px; border: 2px solid var(--line); display: grid; place-items: center; font-weight: 700; color: #fff; flex: none; }
 .prep-item.on { border-color: var(--accent); background: var(--read-bg); }
 .prep-item.on .box { background: var(--accent); border-color: var(--accent); }
+
+/* 아이폰: 주소창 왼쪽 ≡ 를 가리키는 화살표 */
+.install-arrow { left: 30% !important; }

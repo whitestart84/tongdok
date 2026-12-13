@@ -947,14 +947,14 @@ function openInstall(then) {
   } else if (IS_IOS) {
     const b = iosBrowserName();
     if (b === '사파리') {
-      // 아이폰 사파리는 기종·설정마다 공유 버튼 자리가 달라서, 자리를 모두 알려 준다
+      // 아이폰 사파리(새 버전): 주소창 왼쪽 ≡ → 공유 → 홈 화면에 추가. 헷갈리지 않게 한 길만 알려 준다.
       const ipad = /iPad/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-      html = `<li><b>공유 버튼</b> ${share} (네모에서 화살표가 위로 나온 모양)을 누르세요.<br><span class="small muted">`
-        + (ipad ? '아이패드는 <b>오른쪽 위</b> 주소창 옆에 있어요.'
-          : '• 아래 주소창 <b>왼쪽 ≡</b> 또는 <b>⋯</b> 를 누르면 <b>공유</b>가 나와요.<br>• 화면 <b>아래 가운데</b>에 바로 있을 수도 있어요.<br>• 주소창이 위에 있으면 <b>오른쪽 위</b>에 있어요.<br>막대가 안 보이면 화면을 살짝 위로 올려 보세요.')
-        + '</span></li>'
-        + '<li>메뉴를 아래로 내려서 <b>홈 화면에 추가</b>를 누르세요.<br><span class="small muted">안 보이면 맨 아래 <b>더 보기</b>를 눌러 찾아보세요.</span></li>'
+      html = ipad
+        ? `<li>오른쪽 위 <b>공유 버튼</b> ${share} 을 누르세요.</li>`
+        : '<li>맨 아래 주소창 <b>왼쪽의 ≡</b> 를 누르세요. (화살표가 가리키는 곳)</li><li><b>공유</b>를 누르세요.</li>';
+      html += '<li><b>홈 화면에 추가</b>를 누르세요.<br><span class="small muted">안 보이면 아래로 내리거나 <b>더 보기</b>를 누르세요.</span></li>'
         + '<li>오른쪽 위 <b>추가</b>를 누르면 끝이에요.</li>';
+      arrow = !ipad;
     } else {
       html = `<li>주소창 옆 <b>공유 버튼</b> ${share} 을 누르세요.</li><li><b>홈 화면에 추가</b>를 누르세요.</li><li><b>추가</b>를 누르면 끝이에요.</li>`
         + `<li class="small muted">잘 안 되면 사파리에서 이 주소를 열어 주세요.</li>`;
