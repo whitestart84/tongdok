@@ -577,6 +577,18 @@ let board = null, syncTimer = null, syncing = false;
 
 // 사람 구분: 이름 + 휴대폰 뒷 4자리 (셀은 1월에 바뀌므로 구분에 쓰지 않는다)
 function joined() { return !!(settings.name && /^\d{4}$/.test(settings.phone || '')); }
+// 비밀번호가 없거나 틀렸다는 답이 오면 입장 창을 다시 띄운다
+const PIN_MSG = {
+  needpin: '이제 나만 아는 비밀번호 4자리를 정해 주세요. 처음 한 번만 정하면 돼요.',
+  pin: '비밀번호가 맞지 않아요. 다시 넣어 주세요.',
+  locked: '비밀번호를 여러 번 틀려서 10분 동안 막혔어요. 잠시 뒤에 다시 해 주세요.',
+};
+function pinProblem(r) {
+  if (!r || r.ok || !PIN_MSG[r.error]) return false;
+  if (r.error !== 'locked') { settings.pin = ''; lsSet(LS_SETTINGS, settings); }
+  if (!$('joinDialog').open) openJoin(PIN_MSG[r.error]);
+  return true;
+}
 function chapterIndexMap() {
   const m = new Map();
   chapterList.forEach((x, i) => m.set(`${x.b}.${x.c}`, i));
@@ -627,9 +639,11 @@ async function callSync(payload) {
   const r = await fetch(SYNC_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },  // 미리 묻는 요청(preflight) 없이 보내기
-    body: JSON.stringify(payload),
+    body: JSON.stringify(Object.assign({ pin: settings.pin || '' }, payload)),
   });
-  return r.json();
+  const res = await r.json();
+  pinProblem(res);
+  return res;
 }
 function scheduleSync() {
   if (!SYNC_URL || !joined()) return;
@@ -746,6 +760,7 @@ async function openJoin(msg) {
   $('joinName').value = settings.name || '';
   $('joinPhone').value = settings.phone || '';
   $('joinCode').value = settings.code || '';
+  $('joinPin').value = '';
   $('joinMsg').textContent = msg || '';
   $('joinCodeRow').hidden = !settings.needCode;
   $('joinInstall').hidden = !canInstall();
@@ -778,13 +793,20 @@ $('joinForm').onsubmit = async (e) => {
   e.preventDefault();
   const name = $('joinName').value.trim(), code = $('joinCode').value.trim();
   const phone = $('joinPhone').value.replace(/\D/g, ''), group = $('joinGroup').value;
+  const pin = $('joinPin').value.replace(/\D/g, '');
   if (!name) { $('joinMsg').textContent = '이름을 넣어 주세요.'; return; }
   if (phone.length !== 4) { $('joinMsg').textContent = '휴대폰 번호 뒷자리 4개를 숫자로 넣어 주세요.'; return; }
+  if (pin.length !== 4) { $('joinMsg').textContent = '비밀번호 4자리를 숫자로 넣어 주세요.'; $('joinPin').focus(); return; }
   $('joinMsg').textContent = '확인하는 중…';
   try {
-    const res = await callSync({ action: 'board', name, phone, group, code });
-    if (!res.ok) { $('joinMsg').textContent = res.error === 'code' ? '교회 코드가 맞지 않아요.' : '입장하지 못했어요. 다시 해 주세요.'; if (res.error === 'code') $('joinCodeRow').hidden = false; return; }
-    Object.assign(settings, { name, phone, group, code });
+    const res = await callSync({ action: 'board', name, phone, group, code, pin });
+    if (!res.ok) {
+      $('joinMsg').textContent = res.error === 'code' ? '교회 코드가 맞지 않아요.' : PIN_MSG[res.error] || '입장하지 못했어요. 다시 해 주세요.';
+      if (res.error === 'pin') $('joinMsg').textContent += ' 잊었으면 관리자에게 말해 주세요.';
+      if (res.error === 'code') $('joinCodeRow').hidden = false;
+      return;
+    }
+    Object.assign(settings, { name, phone, group, code, pin });
     lsSet(LS_SETTINGS, settings);
     $('joinDialog').close();
     updateWho();
@@ -801,7 +823,7 @@ $('joinForm').onsubmit = async (e) => {
     if (!$('chart').hidden) drawBoard();
   } catch {
     // 인터넷이 안 돼도 막히지 않게: 이 폰에 먼저 저장하고, 연결되면 시트로 보낸다
-    Object.assign(settings, { name, phone, group, code });
+    Object.assign(settings, { name, phone, group, code, pin });
     lsSet(LS_SETTINGS, settings);
     $('joinDialog').close();
     updateWho();

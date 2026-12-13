@@ -11,7 +11,7 @@
 <link rel="icon" type="image/png" href="icons/favicon.png?v=2">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
 <link rel="manifest" href="manifest.webmanifest?v=5">
-<link rel="stylesheet" href="style.css?v=23">
+<link rel="stylesheet" href="style.css?v=24">
 </head>
 <body>
 <section id="home" class="home" hidden>
@@ -199,8 +199,9 @@
     </div>
     <label>이름 <input id="joinName" type="text" maxlength="20" placeholder="예: 임형주" autocomplete="name" required></label>
     <label>휴대폰 뒷자리 4개 <input id="joinPhone" type="tel" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="예: 1234" autocomplete="off" required></label>
+    <label>비밀번호 4자리 <small class="muted">(처음이면 새로 정해요)</small> <input id="joinPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="나만 아는 숫자 4개" autocomplete="off" required></label>
     <label id="joinCodeRow" hidden>교회 코드 <input id="joinCode" type="text" maxlength="20" autocomplete="off"></label>
-    <p class="muted small">폰을 바꿔도 같은 이름과 뒷자리를 넣으면 기록이 돌아와요. 보내는 것은 사역, 이름, 휴대폰 뒷자리, 읽은 장뿐이고, 뒷자리는 다른 사람에게 보이지 않아요. 읽는 목소리는 저장하지 않아요. (음성 인식을 위해 애플·구글 서버로는 보내져요.)</p>
+    <p class="muted small">폰을 바꿔도 같은 이름, 뒷자리, 비밀번호를 넣으면 기록이 돌아와요. 비밀번호는 알아볼 수 없게 바꿔 저장해서 관리자도 몰라요. 잊으면 관리자에게 말해 주세요. 다시 정할 수 있게 해 드려요. 보내는 것은 사역, 이름, 휴대폰 뒷자리, 읽은 장뿐이고, 뒷자리는 다른 사람에게 보이지 않아요. 읽는 목소리는 저장하지 않아요. (음성 인식을 위해 애플·구글 서버로는 보내져요.)</p>
     <p id="joinMsg" class="small join-msg"></p>
     <button type="button" id="joinInstall" class="join-install" hidden><img src="icons/icon-192.png?v=2" alt=""> 홈 화면에 추가하기</button>
     <div class="btns">
@@ -243,6 +244,6 @@
   </form>
 </dialog>
 
-<script src="app.js?v=25"></script>
+<script src="app.js?v=26"></script>
 </body>
 </html>

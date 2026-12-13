@@ -141,7 +141,7 @@ button { font: inherit; color: inherit; }
 .circle.done { background: var(--read); border-color: var(--read); color: #fff; font-weight: 700; }
 .circle.today { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
 
-.settings input[type=text], .settings input[type=tel], #joinForm select { font: inherit; width: 100%; margin-top: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); }
+.settings input[type=text], .settings input[type=tel], .settings input[type=password], #joinForm select { font: inherit; width: 100%; margin-top: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); }
 .join-msg { color: #b23a3a; margin: 0; min-height: 1em; }
 #whoAmI { flex: 1; align-self: center; }
 .cell-board { margin: 10px 0 4px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
