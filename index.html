@@ -11,7 +11,7 @@
 <link rel="icon" type="image/png" href="icons/favicon.png?v=2">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
 <link rel="manifest" href="manifest.webmanifest?v=5">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 </head>
 <body>
 <section id="home" class="home" hidden>
@@ -49,7 +49,7 @@
 <section id="prayView" class="subpage" hidden>
   <div class="sub-head"><button class="back" type="button" data-home>‹ 홈</button><h2>기도</h2></div>
   <ol id="prayList" class="pray-list"></ol>
-  <button id="prayDone" class="big primary" type="button">기도했어요</button>
+  <button id="prayDone" class="big primary" type="button">모두 기도했어요</button>
   <p id="prayDoneNote" class="muted small center"></p>
   <button id="addPrayer" class="ask-btn" type="button">중보요청 올리기</button>
 </section>
@@ -60,6 +60,8 @@
     <p class="small muted">하나를 골라 주세요.</p>
     <div id="graceChips" class="chips"></div>
     <input id="graceEtc" type="text" maxlength="30" placeholder="기타: 직접 적어 주세요" hidden>
+    <label class="act-label" for="graceAct">오늘 삶에서 실천할 내용 <small class="muted">(적지 않아도 돼요)</small></label>
+    <textarea id="graceAct" maxlength="60" rows="2" placeholder="예: 가족에게 먼저 감사하다고 말하기"></textarea>
     <p id="graceMsg" class="small join-msg"></p>
     <div class="btns">
       <button type="button" id="graceLater">나중에</button>
@@ -241,6 +243,6 @@
   </form>
 </dialog>
 
-<script src="app.js?v=24"></script>
+<script src="app.js?v=25"></script>
 </body>
 </html>

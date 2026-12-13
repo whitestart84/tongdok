@@ -336,3 +336,15 @@ body.on-sub .top, body.on-sub .reader, body.on-sub .bar, body.on-sub #chart, bod
 
 /* 기록을 되살렸을 때 홈 알림 */
 .home-note { margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--text); font-size: 15px; }
+
+/* 실천할 내용 칸 */
+.act-label { display: block; margin: 14px 0 6px; font-size: 15px; }
+#graceAct { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line, #ccd); background: transparent; color: var(--text); resize: none; }
+.grace-line .act { display: block; margin-top: 2px; }
+.hist-table .act { display: block; color: var(--muted); font-size: 12px; }
+/* 기도 항목별 체크 */
+.pray-list li.pray-item { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.pray-list li.pray-item .pt { flex: 1; }
+.pray-list li.pray-item .pc { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--accent); display: grid; place-items: center; color: #fff; font-size: 17px; font-weight: 700; }
+.pray-list li.pray-item.on .pc { background: var(--accent); }
+.pray-list li.pray-item.on .pt { color: var(--muted); }

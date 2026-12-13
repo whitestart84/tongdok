@@ -1037,6 +1037,21 @@ function dayKey(offset) {
 // 다른 폰에서 읽은 장 수(시트에서 받아 온 w)도 함께 본다
 function wordCount(d) { return Math.max((logMap[d] || []).length, (daily[d] && daily[d].w) || 0); }
 function prayedAt(d) { return (daily[d] && daily[d].pray) || ''; }
+// 기도한 항목(0~3). 예전 기록처럼 항목 없이 '기도했어요'만 있으면 모두 한 것으로 본다.
+function praysOf(d) {
+  const x = daily[d];
+  if (!x) return [];
+  if (Array.isArray(x.prays)) return x.prays;
+  return x.pray ? PRAYERS.map((_, i) => i) : [];
+}
+function setPrays(d, arr) {
+  const x = daily[d] || (daily[d] = {});
+  x.prays = [...new Set(arr)].sort();
+  if (x.prays.length && !x.pray) x.pray = nowHM();
+  if (!x.prays.length) delete x.pray;
+  lsSet(LS_DAILY, daily);
+}
+function actOf(d) { return (daily[d] && daily[d].act) || ''; }
 // 셀은 1월까지 고르지 않으므로 아직 보내지 않는다
 function ident() { return { name: settings.name, phone: settings.phone, group: settings.group || '', cell: settings.cellPicked || '', code: settings.code || '' }; }
 
@@ -1050,7 +1065,7 @@ function scheduleDaily() {
 async function sendDaily() {
   const d = todayStr();
   try {
-    await callSync(Object.assign(ident(), { action: 'daily', date: d, word: wordCount(d), pray: prayedAt(d), grace: graceOf(d), prep: prepOf(d).join(',') }));
+    await callSync(Object.assign(ident(), { action: 'daily', date: d, word: wordCount(d), pray: prayedAt(d), prays: praysOf(d).map((i) => i + 1).join(','), grace: graceOf(d), act: actOf(d), prep: prepOf(d).join(',') }));
   } catch { /* 다음에 다시 보낸다 */ }
 }
 let teamHistory = null, prayers = null, interOpen = false, teamOpen = '';
@@ -1065,6 +1080,8 @@ async function loadHistory() {
       const x = daily[d] || (daily[d] = {});
       if (m.w > (x.w || 0)) { x.w = m.w; changed = true; }
       if (m.p && !x.pray) { x.pray = '기록'; changed = true; }
+      if (m.q && !Array.isArray(x.prays)) { x.prays = m.q.split(',').map((n) => n - 1).filter((n) => n >= 0 && n < PRAYERS.length); changed = true; }
+      if (m.a && !x.act) { x.act = m.a; changed = true; }
       if (m.g && !x.grace) { x.grace = m.g; x.graceAsked = 1; changed = true; }
       if (m.r && !(x.prep && x.prep.length)) { x.prep = PREP.filter((t) => m.r.split(',').includes(t)); changed = true; }
     }
@@ -1111,8 +1128,10 @@ function renderHome() {
   $('graceLine').innerHTML = '';
   $('graceLine').append(g ? '오늘 주신 마음: ' : '오늘 주신 마음 고르기 ›');
   if (g) { const b = document.createElement('b'); b.textContent = g.replace(/^기타:\s*/, ''); $('graceLine').append(b, ' (바꾸기)'); }
-  const p = prayedAt(d);
-  $('praySub').textContent = !p ? `${PRAYERS.length + 1}가지 기도` : /^\d/.test(p) ? `${p}에 기도했어요` : '오늘 기도했어요';
+  const act = actOf(d);
+  if (act) { const a = document.createElement('span'); a.className = 'act'; a.textContent = `실천: ${act}`; $('graceLine').append(a); }
+  const p = prayedAt(d), pn = praysOf(d).length;
+  $('praySub').textContent = !p ? `${PRAYERS.length}가지 기도와 중보기도` : pn < PRAYERS.length ? `${PRAYERS.length}가지 중 ${pn}가지 기도했어요` : /^\d/.test(p) ? `${p}에 기도했어요` : '오늘 기도했어요';
   $('prayCheck').textContent = p ? '✓' : '›';
   $('cardPray').classList.toggle('done', !!p);
   const pr = prepOf(d), pDone = pr.length === PREP.length;
@@ -1133,7 +1152,19 @@ async function loadPrayers() {
 }
 function renderPray() {
   const box = $('prayList'); box.textContent = '';
-  for (const t of PRAYERS) { const li = document.createElement('li'); li.textContent = t; box.appendChild(li); }
+  const today = todayStr(), done = praysOf(today);
+  PRAYERS.forEach((t, i) => {
+    const li = document.createElement('li'); li.className = 'pray-item' + (done.includes(i) ? ' on' : '');
+    const pt = document.createElement('span'); pt.className = 'pt'; pt.textContent = t;
+    const pc = document.createElement('span'); pc.className = 'pc'; pc.textContent = done.includes(i) ? '✓' : '';
+    li.append(pt, pc);
+    li.onclick = () => {
+      const cur = praysOf(today);
+      setPrays(today, cur.includes(i) ? cur.filter((n) => n !== i) : cur.concat(i));
+      renderPray(); scheduleDaily();
+    };
+    box.appendChild(li);
+  });
   const li = document.createElement('li'); li.className = 'inter';
   const head = document.createElement('div');
   const open = prayers ? prayers.filter((x) => !x.done).length : 0;
@@ -1170,17 +1201,15 @@ function renderPray() {
     li.appendChild(list);
   }
   box.appendChild(li);
-  const p = prayedAt(todayStr());
-  $('prayDone').textContent = p ? '오늘 기도 완료 ✓' : '기도했어요';
-  $('prayDone').classList.toggle('done', !!p);
-  $('prayDoneNote').textContent = p ? '잘못 눌렀으면 한 번 더 누르면 취소돼요.' : '기도를 마치면 눌러 주세요.';
+  const all = done.length === PRAYERS.length;
+  $('prayDone').textContent = all ? '오늘 기도 완료 ✓' : '모두 기도했어요';
+  $('prayDone').classList.toggle('done', all);
+  $('prayDoneNote').textContent = all ? '잘못 눌렀으면 한 번 더 누르면 모두 취소돼요.' : '기도한 항목을 눌러 체크하거나, 이 버튼으로 한 번에 체크해요.';
   $('addPrayer').hidden = !joined();
 }
 $('prayDone').onclick = () => {
   const d = todayStr();
-  daily[d] = daily[d] || {};
-  if (daily[d].pray) delete daily[d].pray; else daily[d].pray = nowHM();
-  lsSet(LS_DAILY, daily);
+  setPrays(d, praysOf(d).length === PRAYERS.length ? [] : PRAYERS.map((_, i) => i));
   renderPray(); scheduleDaily();
 };
 // 올리기와 고치기를 같은 창으로. 고칠 때는 올릴 곳을 숨기고 삭제 버튼을 보여 준다.
@@ -1297,6 +1326,7 @@ function renderHistory() {
       if (d > today) { td(''); td(''); td(''); td(''); tb.appendChild(tr); continue; }
       td(n >= WORD_MIN ? `<span class="ok">✓</span> ${n}장` : '·');
       const gc = document.createElement('td'); gc.className = 'small'; gc.textContent = graceOf(d).replace(/^기타:\s*/, '') || '·'; tr.appendChild(gc);
+      if (actOf(d)) { const a = document.createElement('span'); a.className = 'act'; a.textContent = actOf(d); gc.appendChild(a); }
       td(p ? `<span class="ok">✓</span>` : '·');
       const pc = prepOf(d).length;
       td(pc === PREP.length ? `<span class="ok">✓</span>` : pc ? `${pc}/${PREP.length}` : '·');
@@ -1401,6 +1431,7 @@ function openGrace() {
   }
   $('graceEtc').value = now.startsWith('기타') ? now.replace(/^기타:?\s*/, '') : '';
   $('graceEtc').hidden = gracePick !== '기타';
+  $('graceAct').value = actOf(todayStr());
   $('graceMsg').textContent = '';
   if (!$('graceDialog').open) $('graceDialog').showModal();
 }
@@ -1416,6 +1447,8 @@ $('graceForm').onsubmit = (e) => {
   const d = todayStr();
   daily[d] = daily[d] || {};
   daily[d].grace = v; daily[d].graceAsked = 1;
+  const act = $('graceAct').value.replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (act) daily[d].act = act; else delete daily[d].act;
   lsSet(LS_DAILY, daily);
   $('graceDialog').close();
   renderHome(); scheduleDaily();
