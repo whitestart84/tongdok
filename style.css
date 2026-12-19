@@ -357,3 +357,23 @@ body.on-sub .top, body.on-sub .reader, body.on-sub .bar, body.on-sub #chart, bod
 
 /* 저녁 8시 알림 받기 */
 .push-home { display: block; width: 100%; margin: 10px 0 0; padding: 10px; border: none; background: none; color: var(--accent); font: inherit; font-size: 15px; }
+
+/* 이번 주 콘티 */
+.conti-title { margin: 28px 0 10px; font-size: 18px; }
+.conti-list { display: flex; flex-direction: column; gap: 12px; padding-bottom: 30px; }
+.conti-card { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 14px 16px; }
+.conti-card .ch { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.conti-card .ch b { font-size: 17px; }
+.conti-card .ch .d { color: var(--muted); font-size: 14px; }
+.conti-songs { list-style: none; margin: 10px 0 0; padding: 0; counter-reset: s; }
+.conti-songs li { counter-increment: s; display: flex; align-items: baseline; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 17px; }
+.conti-songs li:first-child { border-top: none; }
+.conti-songs li::before { content: counter(s); color: var(--accent); font-weight: 700; min-width: 1.2em; }
+.conti-songs li .t { flex: 1; }
+.conti-songs li .k { flex: none; min-width: 2.4em; text-align: center; padding: 1px 8px; border-radius: 8px; background: var(--read-bg); color: var(--accent); font-weight: 700; font-size: 15px; }
+.conti-songs.preview { text-align: left; font-weight: 400; margin-bottom: 4px; max-height: 30vh; overflow: auto; }
+.conti-songs.preview:empty::after { content: '붙여 넣으면 여기에 정리돼요'; color: var(--muted); font-size: 14px; }
+.conti-card .empty { margin: 8px 0 0; color: var(--muted); font-size: 15px; }
+.conti-card .cf { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; color: var(--muted); font-size: 13px; }
+.conti-card .cf button { font: inherit; font-size: 14px; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--accent); background: transparent; color: var(--accent); }
+#contiRaw { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); resize: vertical; }

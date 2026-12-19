@@ -11,7 +11,7 @@
 <link rel="icon" type="image/png" href="icons/favicon.png?v=2">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
 <link rel="manifest" href="manifest.webmanifest?v=5">
-<link rel="stylesheet" href="style.css?v=26">
+<link rel="stylesheet" href="style.css?v=28">
 </head>
 <body>
 <section id="home" class="home" hidden>
@@ -45,6 +45,8 @@
   <div class="sub-head"><button class="back" type="button" data-home>‹ 홈</button><h2>예배준비</h2></div>
   <p class="muted small">한 것을 눌러 체크해 주세요. 다시 누르면 취소돼요.</p>
   <div id="prepList" class="prep-list"></div>
+  <h3 class="conti-title">이번 주 콘티</h3>
+  <div id="contiList" class="conti-list"></div>
 </section>
 
 <section id="prayView" class="subpage" hidden>
@@ -53,6 +55,22 @@
   <p class="muted small center">기도한 항목을 눌러 체크해요. 하나만 해도 오늘 기도에 체크돼요.</p>
   <button id="addPrayer" class="ask-btn" type="button">중보요청 올리기</button>
 </section>
+
+<dialog id="contiDialog" class="sheet">
+  <form id="contiForm" class="settings">
+    <h2 id="contiHead">콘티 올리기</h2>
+    <p class="small muted">카톡에 올린 콘티를 그대로 붙여 넣으면 깔끔하게 정리돼요. 악보는 카톡방에 올려 주세요.</p>
+    <textarea id="contiRaw" rows="6" maxlength="2000" placeholder="예:&#10;1. 주님 다시 오실 때까지 (G)&#10;2. 은혜 A&#10;3. 시선 - Bb"></textarea>
+    <p class="small muted">이렇게 보여요</p>
+    <ol id="contiPreview" class="conti-songs preview"></ol>
+    <p id="contiMsg" class="small join-msg"></p>
+    <div class="btns">
+      <button type="button" id="contiClear" class="danger" hidden>콘티 지우기</button>
+      <button type="button" id="contiCancel">닫기</button>
+      <button type="submit" class="primary">올리기</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog id="pushDialog" class="sheet">
   <div class="settings">
@@ -259,6 +277,6 @@
 </dialog>
 
 <script src="firebase-config.js?v=2"></script>
-<script src="app.js?v=35"></script>
+<script src="app.js?v=36"></script>
 </body>
 </html>

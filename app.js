@@ -1452,7 +1452,7 @@ function renderPrep() {
     box.appendChild(b);
   }
 }
-$('cardPrep').onclick = () => { showSub('prepView'); renderPrep(); };
+$('cardPrep').onclick = () => { showSub('prepView'); renderPrep(); renderConti(); loadConti(); };
 function graceOf(d) { return (daily[d] && daily[d].grace) || ''; }
 let gracePick = '';
 function openGrace() {
@@ -1666,3 +1666,116 @@ $('pushTestBtn').onclick = async () => {
     }
   } catch { }
 })();
+
+/* ---------- 이번 주 콘티 (예배준비 아래) ----------
+ * 예배는 금요철야, 2부, 오후예배. 다가오는 금요일과 주일(오늘이면 오늘)을 보여 준다.
+ * 인도자가 카톡 콘티를 붙여 넣으면 parseConti가 '번호 제목 키'로 통일한다. 악보는 카톡방에 둔다.
+ */
+// 카톡 콘티 글 → [{t:제목, k:키}]  (인도자마다 쓰는 모양이 달라도 '번호. 제목 (키)'로 통일)
+function parseConti(text) {
+  const KEY = '[A-Ga-g](?:#|b|♯|♭)?(?:m(?!a))?';
+  const KEYS = `${KEY}(?:\\s*(?:→|->|>|~|-)\\s*${KEY})?`;
+  const normKey = (k) => k.replace(/♯/g, '#').replace(/♭/g, 'b').replace(/\s*(?:->|>|~|-)\s*/g, '→').replace(/\s*→\s*/g, '→')
+    .replace(/(^|→)([a-g])/g, (m, a, b) => a + b.toUpperCase());
+  const out = [];
+  for (let line of String(text || '').split(/\r?\n/)) {
+    line = line.replace(/https?:\/\/\S+/g, '').replace(/[\u200b\ufeff]/g, '').trim();
+    if (!line) continue;
+    // 머리글: 날짜, 콘티/송리스트, 예배 이름, 인도자 표시
+    if (/콘티|송\s*리스트|찬양\s*리스트|set\s*list|순서/i.test(line)) continue;
+    if (/^\(?\s*\d{1,2}\s*[\/.월]\s*\d{1,2}/.test(line)) continue;
+    const bare = line.replace(/^[\s\[(<\-*•·▶▷♬♪🎵🎶]+/u, '');
+    if (/^(금요|철야|주일|2부|오후|인카운터)|(금요철야|오후예배|2부\s*예배|주일\s*예배)/.test(bare) && !/[A-G](?:#|b)?m?\s*[\])]?\s*$/.test(bare)) continue;
+    if (/^(인도|인도자|보컬|싱어|건반|드럼|기타|베이스|엔지|메인)\s*[:：]/.test(line)) continue;
+    // 앞 번호·기호
+    line = line.replace(/^(?:\d{1,2}\s*[.)\]:．、]\s*|\d{1,2}\s+(?=\D)|[①-⑳]\s*|[-*•·▶▷♬♪🎵🎶✔️✅☑️]+\s*)/u, '').trim();
+    let k = '';
+    let m = line.match(new RegExp(`[\\(\\[\\{]\\s*(?:key\\s*[:=]?\\s*)?(${KEYS})\\s*(?:키|key)?\\s*[\\)\\]\\}]`, 'i'));
+    if (!m) m = line.match(new RegExp(`(?:key|키)\\s*[:=]?\\s*(${KEYS})(?![A-Za-z가-힣])`, 'i'));
+    if (!m) m = line.match(new RegExp(`(?<![A-Za-z])(${KEYS})\\s*(?:키|key)`, 'i'));
+    if (!m) m = line.match(new RegExp(`(?:^|\\s|[-–—/|:,])(${KEYS})\\s*$`));
+    if (m) { k = normKey(m[1].trim()); line = line.replace(m[0], ' '); }
+    const t = line.replace(/[\(\[\{]\s*[\)\]\}]/g, '').replace(/^[\s"'「『“]+|[\s"'」』”\-–—|/:,.]+$/g, '').replace(/\s{2,}/g, ' ').trim();
+    if (!t || t.length > 60) continue;
+    out.push({ t, k });
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
+const SERVICES = [{ name: '금요철야', dow: 5, label: '금요철야 예배' }, { name: '2부', dow: 0, label: '주일 2부 예배' }, { name: '오후예배', dow: 0, label: '주일 오후예배' }];
+let contiData = null, contiEditing = null;
+function nextDow(dow) {
+  const t = new Date(); t.setDate(t.getDate() + ((dow - t.getDay() + 7) % 7));
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+}
+function weekServices() {
+  return SERVICES.map((x, i) => ({ ...x, i, date: nextDow(x.dow) }))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.i - b.i));
+}
+async function loadConti() {
+  if (!SYNC_URL || !joined()) return;
+  try {
+    const r = await callSync(Object.assign(ident(), { action: 'contiList', dates: weekServices().map((x) => x.date) }));
+    if (r.ok) { contiData = r.conti || []; renderConti(); }
+  } catch { }
+}
+function contiOf(sv) { return (contiData || []).find((c) => c.date === sv.date && c.service === sv.name); }
+function songList(songs, ol) {
+  ol.textContent = '';
+  for (const x of songs) {
+    const li = document.createElement('li');
+    const t = document.createElement('span'); t.className = 't'; t.textContent = x.t;
+    li.appendChild(t);
+    if (x.k) { const k = document.createElement('span'); k.className = 'k'; k.textContent = x.k; li.appendChild(k); }
+    ol.appendChild(li);
+  }
+}
+function renderConti() {
+  const box = $('contiList'); box.textContent = '';
+  if (!joined()) { box.innerHTML = '<p class="muted small">입장하면 이번 주 콘티를 볼 수 있어요.</p>'; return; }
+  for (const sv of weekServices()) {
+    const c = contiOf(sv);
+    const card = document.createElement('div'); card.className = 'conti-card';
+    const ch = document.createElement('div'); ch.className = 'ch';
+    const b = document.createElement('b'); b.textContent = sv.label;
+    const d = document.createElement('span'); d.className = 'd'; d.textContent = dateLabel(sv.date);
+    ch.append(b, d); card.appendChild(ch);
+    if (c && c.songs.length) { const ol = document.createElement('ol'); ol.className = 'conti-songs'; songList(c.songs, ol); card.appendChild(ol); }
+    else { const p = document.createElement('p'); p.className = 'empty'; p.textContent = contiData ? '아직 올라온 콘티가 없어요.' : '불러오는 중…'; card.appendChild(p); }
+    const cf = document.createElement('div'); cf.className = 'cf';
+    const who = document.createElement('span'); who.textContent = c && c.by ? `${c.by} · ${c.at}` : '';
+    const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = c ? '고치기' : '콘티 올리기';
+    btn.onclick = () => openContiDialog(sv);
+    cf.append(who, btn); card.appendChild(cf);
+    box.appendChild(card);
+  }
+}
+function openContiDialog(sv) {
+  contiEditing = sv;
+  const c = contiOf(sv);
+  $('contiHead').textContent = `${dateLabel(sv.date)} ${sv.label}`;
+  $('contiRaw').value = c ? c.songs.map((x, i) => `${i + 1}. ${x.t}${x.k ? ` (${x.k})` : ''}`).join('\n') : '';
+  $('contiClear').hidden = !c;
+  $('contiMsg').textContent = '';
+  songList(parseConti($('contiRaw').value), $('contiPreview'));
+  $('contiDialog').showModal();
+}
+$('contiRaw').oninput = () => songList(parseConti($('contiRaw').value), $('contiPreview'));
+$('contiCancel').onclick = () => $('contiDialog').close();
+async function saveConti(songs) {
+  const sv = contiEditing;
+  $('contiMsg').textContent = '올리는 중…';
+  try {
+    const r = await callSync(Object.assign(ident(), { action: 'contiSave', date: sv.date, service: sv.name, songs: JSON.stringify(songs), raw: $('contiRaw').value, dates: weekServices().map((x) => x.date) }));
+    if (!r.ok) { $('contiMsg').textContent = '올리지 못했어요. 다시 해 주세요.'; return; }
+    contiData = r.conti || []; renderConti(); $('contiDialog').close();
+  } catch { $('contiMsg').textContent = '인터넷 연결을 확인해 주세요.'; }
+}
+$('contiForm').onsubmit = (e) => {
+  e.preventDefault();
+  const songs = parseConti($('contiRaw').value);
+  if (!songs.length) { $('contiMsg').textContent = '곡을 찾지 못했어요. 한 줄에 한 곡씩 적어 주세요.'; return; }
+  saveConti(songs);
+};
+$('contiClear').onclick = () => { if (confirm('이 예배 콘티를 지울까요?')) saveConti([]); };
