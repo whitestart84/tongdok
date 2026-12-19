@@ -1704,13 +1704,20 @@ function parseConti(text) {
 }
 
 const SERVICES = [{ name: '금요철야', dow: 5, label: '금요철야 예배' }, { name: '2부', dow: 0, label: '주일 2부 예배' }, { name: '오후예배', dow: 0, label: '주일 오후예배' }];
+// 특별 예배: 그날은 원래 예배 대신 이 예배를 보여 준다. 새 특별 예배가 생기면 여기에 한 줄 더한다.
+const SPECIAL_DAYS = {
+  '2026-12-25': { replaces: '금요철야', name: '성탄예배', label: '성탄예배' },
+};
 let contiData = null, contiEditing = null;
 function nextDow(dow) {
   const t = new Date(); t.setDate(t.getDate() + ((dow - t.getDay() + 7) % 7));
   return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
 }
 function weekServices() {
-  return SERVICES.map((x, i) => ({ ...x, i, date: nextDow(x.dow) }))
+  return SERVICES.map((x, i) => {
+    const date = nextDow(x.dow), sp = SPECIAL_DAYS[date];
+    return sp && sp.replaces === x.name ? { ...x, i, date, name: sp.name, label: sp.label } : { ...x, i, date };
+  })
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.i - b.i));
 }
 async function loadConti() {
