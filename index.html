@@ -11,7 +11,7 @@
 <link rel="icon" type="image/png" href="icons/favicon.png?v=2">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
 <link rel="manifest" href="manifest.webmanifest?v=5">
-<link rel="stylesheet" href="style.css?v=28">
+<link rel="stylesheet" href="style.css?v=29">
 </head>
 <body>
 <section id="home" class="home" hidden>
@@ -124,6 +124,7 @@
   <h3 id="historyTeamTitle" class="hist-team-title"></h3>
   <div id="historyTeam"></div>
 </section>
+<nav class="home-bar"><button type="button" data-home>⌂ 홈으로</button></nav>
 
 <header class="top">
   <div class="row">
@@ -183,6 +184,7 @@
 <footer class="bar">
   <div id="live" class="live" aria-live="polite"></div>
   <div class="bar-row">
+    <button id="barHome" class="bar-home" type="button" aria-label="홈"><span>⌂</span>홈</button>
     <div id="status" class="status">마이크 버튼을 누르고 소리 내 읽어 보세요.</div>
     <button id="micBtn" class="mic" aria-label="읽기 시작">
       <span class="dot"></span><span id="micLabel">읽기 시작</span>
@@ -277,6 +279,6 @@
 </dialog>
 
 <script src="firebase-config.js?v=2"></script>
-<script src="app.js?v=37"></script>
+<script src="app.js?v=38"></script>
 </body>
 </html>

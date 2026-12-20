@@ -1511,6 +1511,7 @@ $('cardPray').onclick = () => { showSub('prayView'); renderPray(); loadPrayers()
 $('openHistory').onclick = () => { showSub('history'); renderHistory(); loadHistory(); };
 document.querySelectorAll('[data-home]').forEach((b) => { b.onclick = showHome; });
 $('goHome').onclick = () => { showHome(); maybeAskGrace(); };
+$('barHome').onclick = () => $('goHome').click();
 $('homeSettings').onclick = () => $('openSettings').click();
 
 // 한 장씩 넘어간다. 오늘의 말씀(3장 묶음)에서는 묶음 바로 앞 장이나 바로 다음 장을 연다.
