@@ -412,8 +412,9 @@ function makeRec() {
   r.continuous = true;
   r.interimResults = true;
   r.maxAlternatives = 1;
-  r.onstart = () => { gotResultThisSession = false; sessNorm = ''; sessRaw = ''; status('듣고 있어요. 천천히 소리 내 읽어 주세요.'); };
+  r.onstart = () => { if (rec !== r) return; gotResultThisSession = false; sessNorm = ''; sessRaw = ''; status('듣고 있어요. 천천히 소리 내 읽어 주세요.'); };
   r.onresult = (ev) => {
+    if (rec !== r) return;   // 멈춘 뒤 버린 인식기에서 늦게 온 결과는 무시
     gotResultThisSession = true;
     let fin = '', inter = '';
     for (let i = 0; i < ev.results.length; i++) {
@@ -426,6 +427,7 @@ function makeRec() {
     processSpeech();
   };
   r.onerror = (ev) => {
+    if (rec !== r) return;
     if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
       want = false;
       setMic(false);
@@ -439,6 +441,7 @@ function makeRec() {
     // no-speech, aborted 등은 onend에서 다시 켬
   };
   r.onend = () => {
+    if (rec !== r) return;
     // 이번 회차에 받은 글은 확정된 것으로 쌓아 둔다
     baseNorm += sessNorm; sessNorm = ''; sessRaw = '';
     trimBase();
@@ -452,8 +455,8 @@ function makeRec() {
       return;
     }
     setTimeout(() => {
-      if (!want) return;
-      try { rec.start(); } catch { setMic(false, '다시 시작'); want = false; status('인식이 멈췄어요. 버튼을 눌러 다시 시작해 주세요.'); }
+      if (!want || rec !== r) return;
+      try { r.start(); } catch { setMic(false, '다시 시작'); want = false; status('인식이 멈췄어요. 버튼을 눌러 다시 시작해 주세요.'); }
     }, 250);
   };
   return r;
@@ -464,13 +467,26 @@ function startListening() {
     return;
   }
   if (pos >= items.length) { status('오늘 본문을 다 읽었어요.'); return; }
-  if (!rec) rec = makeRec();
+  // 누를 때마다 새 인식기로 시작한다. 아이폰 사파리는 멈췄던 인식기를 다시 켜면 아무것도 받아쓰지 않는 일이 있다(2026-12-23).
+  if (rec) {
+    const old = rec; rec = null;
+    baseNorm += sessNorm; sessNorm = ''; sessRaw = '';
+    try { old.abort(); } catch { }
+  }
+  rec = makeRec();
   want = true;
   resetStream();
   restarts = [];
   setMic(true);
   keepAwake();
-  try { rec.start(); } catch { /* 이미 켜져 있음 */ }
+  const r = rec;
+  try { r.start(); } catch {
+    // 앞 인식기가 아직 마이크를 놓지 않았으면 잠깐 뒤에 한 번 더
+    setTimeout(() => {
+      if (!want || rec !== r) return;
+      try { r.start(); } catch { want = false; setMic(false, '다시 시작'); releaseAwake(); status('인식이 켜지지 않았어요. 버튼을 다시 눌러 주세요.'); }
+    }, 500);
+  }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   refresh(true);
 }
