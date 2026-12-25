@@ -396,3 +396,6 @@ body.on-sub .subpage { padding-bottom: calc(env(safe-area-inset-bottom) + 90px);
   background: transparent; color: var(--accent); font-size: 12px; font-weight: 700; line-height: 1.1;
 }
 .bar-home span { font-size: 20px; }
+
+.settings .mic-keep { display: flex; align-items: center; gap: 10px; }
+.settings .mic-keep input { width: 22px; height: 22px; flex: none; margin: 0; }

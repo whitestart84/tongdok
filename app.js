@@ -352,6 +352,37 @@ function showPartial(it, r) {
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, want = false, baseNorm = '', sessNorm = '', sessRaw = '', cursor = 0;
 let restarts = [], gotResultThisSession = false, wakeLock = null;
+/* iOS 27 사파리 버그(WebKit 321436): 음성 인식을 한 번 끄면 1분쯤 지나기 전에는 다시 켜도 아무것도 못 듣는다.
+   설정에서 '멈춰도 마이크 켜 두기'를 켠 기기만, 멈춤 때 마이크를 끄지 않고 들은 말을 버린다(최대 1분). 기본은 끔. */
+const LS_MICKEEP = 'tongdok.micKeep';
+const MIC_REST = 60000, PAUSE_MAX = 60000;
+let paused = false, pauseTimer = 0, micOffAt = 0, restTimer = 0;
+function isIOS27() { const m = /Version\/(\d+)/.exec(navigator.userAgent); return IS_IOS && !!m && +m[1] >= 27; }
+function micKeep() { return isIOS27() && lsGet(LS_MICKEEP, false) === true; }
+function restLeft() { return isIOS27() && micOffAt ? Math.max(0, Math.ceil((micOffAt + MIC_REST - Date.now()) / 1000)) : 0; }
+function clearPause() { paused = false; clearTimeout(pauseTimer); }
+function pauseListening() {
+  want = false; paused = true;
+  setMic(false, '이어 읽기');
+  status('잠깐 멈췄어요. 마이크는 켜져 있지만 들은 말은 쓰지 않아요. 1분 뒤에 꺼져요.');
+  $('live').textContent = '';
+  releaseAwake();
+  clearTimeout(pauseTimer);
+  pauseTimer = setTimeout(() => { if (paused) stopListening(); }, PAUSE_MAX);
+}
+function showRest() { // 마이크가 쉬는 동안 남은 시간을 보여 준다
+  clearInterval(restTimer);
+  const tick = () => {
+    if (want || paused) { clearInterval(restTimer); return; }
+    const n = restLeft();
+    if (n) { status(`아이폰(iOS 27) 문제로 ${n}초 뒤에 다시 켜야 잘 들려요. 그래도 지금 켜려면 한 번 더 누르세요.`); return; }
+    clearInterval(restTimer);
+    status('이제 다시 읽을 수 있어요. 버튼을 누르세요.');
+  };
+  tick();
+  restTimer = setInterval(tick, 1000);
+  showRest.on = Date.now();
+}
 
 function stream() { return baseNorm + sessNorm; }
 function resetStream() { cursor = baseNorm.length + sessNorm.length; trimBase(); }
@@ -423,6 +454,7 @@ function makeRec() {
     }
     sessRaw = fin + inter;
     sessNorm = normSpeech(sessRaw);
+    if (paused) return;   // 멈춘 동안 들은 말은 버린다(이어 읽을 때 resetStream이 건너뛴다)
     showLive(sessRaw);
     processSpeech();
   };
@@ -445,7 +477,11 @@ function makeRec() {
     // 이번 회차에 받은 글은 확정된 것으로 쌓아 둔다
     baseNorm += sessNorm; sessNorm = ''; sessRaw = '';
     trimBase();
-    if (!want) { setMic(false); releaseAwake(); return; }
+    if (!want) {
+      micOffAt = Date.now();
+      if (paused) { clearPause(); status('멈췄어요. 다시 읽으려면 버튼을 누르세요.'); }
+      setMic(false); releaseAwake(); return;
+    }
     const now = Date.now();
     restarts = restarts.filter((t) => now - t < 15000);
     restarts.push(now);
@@ -456,6 +492,10 @@ function makeRec() {
     }
     setTimeout(() => {
       if (!want || rec !== r) return;
+      if (isIOS27()) { // 저절로 끊긴 뒤 다시 켜져도 못 듣는 일이 있다
+        gotResultThisSession = false;
+        setTimeout(() => { if (want && rec === r && !gotResultThisSession) status('읽고 있는데 표시가 안 되면, 멈추고 1분 뒤에 다시 켜거나 앱을 껐다 켜 주세요.'); }, 10000);
+      }
       try { r.start(); } catch { setMic(false, '다시 시작'); want = false; status('인식이 멈췄어요. 버튼을 눌러 다시 시작해 주세요.'); }
     }, 250);
   };
@@ -467,6 +507,16 @@ function startListening() {
     return;
   }
   if (pos >= items.length) { status('오늘 본문을 다 읽었어요.'); return; }
+  if (paused && rec) {   // 마이크를 켜 둔 채 멈췄으면 그대로 이어 듣는다
+    clearPause(); want = true;
+    resetStream(); restarts = [];
+    setMic(true); keepAwake();
+    status('듣고 있어요. 천천히 소리 내 읽어 주세요.');
+    refresh(true);
+    return;
+  }
+  if (restLeft() && !showRest.on) { showRest(); return; }
+  clearInterval(restTimer); showRest.on = 0;
   // 누를 때마다 새 인식기로 시작한다. 아이폰 사파리는 멈췄던 인식기를 다시 켜면 아무것도 받아쓰지 않는 일이 있다(2026-12-23).
   if (rec) {
     const old = rec; rec = null;
@@ -563,14 +613,16 @@ function showReader() {
 }
 
 function stopListening() {
-  want = false;
+  want = false; clearPause();
+  if (rec) micOffAt = Date.now();
+  showRest.on = 0;
   setMic(false);
   status('멈췄어요. 다시 읽으려면 버튼을 누르세요.');
   try { rec && rec.stop(); } catch { }
   releaseAwake();
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && want) {
+  if (document.hidden && (want || paused)) {
     stopListening();
     setMic(false, '다시 시작');
     status('화면을 벗어나서 멈췄어요. 버튼을 눌러 다시 시작하세요.');
@@ -1535,13 +1587,17 @@ function stepFromBlock(delta) {
   const x = chapterList[delta > 0 ? blockStart + BLOCK : blockStart - 1];
   if (x) openChapter(x.b, x.c);
 }
-$('prevDay').onclick = () => { stopIfOn(); showReader(); if (mode === 'chapter') stepChapter(-1); else stepFromBlock(-1); };
-$('nextDay').onclick = () => { stopIfOn(); showReader(); if (mode === 'chapter') stepChapter(1); else stepFromBlock(1); };
+$('prevDay').onclick = () => { pauseIfOn(); showReader(); if (mode === 'chapter') stepChapter(-1); else stepFromBlock(-1); };
+$('nextDay').onclick = () => { pauseIfOn(); showReader(); if (mode === 'chapter') stepChapter(1); else stepFromBlock(1); };
 $('openChart').onclick = () => { if ($('chart').hidden) showChart(); else showReader(); };
 $('closeChart').onclick = () => { showReader(); refresh(true); };
-$('backToday').onclick = () => { stopIfOn(); showReader(); goToday(); };
-function stopIfOn() { if (want) stopListening(); }
-$('micBtn').onclick = () => { if (want) stopListening(); else startListening(); };
+$('backToday').onclick = () => { pauseIfOn(); showReader(); goToday(); };
+function stopIfOn() { if (want || paused) stopListening(); }
+function pauseIfOn() { if (want) { if (micKeep()) pauseListening(); else stopListening(); } }   // 장을 넘길 때
+$('micBtn').onclick = () => { if (want) pauseIfOn(); else startListening(); };
+$('micKeepRow').hidden = !isIOS27();
+$('micKeep').checked = lsGet(LS_MICKEEP, false) === true;
+$('micKeep').onchange = (e) => { lsSet(LS_MICKEEP, e.target.checked); if (!e.target.checked && paused) stopListening(); };
 $('openSettings').onclick = () => { $('startDate').value = settings.start; $('settings').showModal(); };
 $('startDate').onchange = (e) => {
   if (!e.target.value) return;
